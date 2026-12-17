@@ -27,7 +27,7 @@ This file records approved technical decisions. Do not treat proposals as approv
 | Unity version | Approved | Existing HorrorGame editor is 6000.7.0f1 |
 | Render pipeline | Approved | Existing project uses HDRP 17.7.0 |
 | Input system | Approved | Existing project uses Input System 6.7.0 |
-| Networking solution | Approved for five-player LAN play | Unity Netcode for GameObjects. Installed 2.14.0 with Unity Transport for a local direct-IP prototype. |
+| Networking solution | Approved for LAN and online co-op | Netcode for GameObjects 2.14.0 with Unity Transport. Choose direct LAN or Unity Relay for the whole session. |
 | Target platforms/hardware | Not decided | Ask user |
 | Blender version and export workflow | Not decided | Inspect installed tools and choose with user |
 | Asset sourcing/licensing policy | Proposed | Prefer original or clearly licensed assets; document provenance |
@@ -51,6 +51,12 @@ The user requested nearby speech, lethal encounters, a change in shelter safety 
 ## December 17, 2026 • Five-player LAN
 
 The requested maximum is one host and four guests. Protocol 11 reserves the next free place when approval runs, including requests in the same network tick. The server replicates a stable starting slot per avatar. Departure frees that slot without moving current players. Proximity frames target only the eligible teammates in range. Radio frames go to all other living players. The host continues to own the investigation, encounter and access state. See [Player](Player.md#up-to-five-players-on-a-trusted-local-network).
+
+## December 17, 2026 • Online co-op
+
+The user approved Unity Relay so players on separate home networks can join by code without port forwarding. Unity Multiplayer Services 2.5.1 provides Relay. The game requests anonymous authentication only when someone hosts or joins online. Unity Transport uses DTLS between each participant and Relay. The player hosting the session still runs the game server for up to four guests. If the host leaves, the session ends.
+
+Each session uses one transport mode. Direct LAN retains protocol 11 and UDP port 7777. Solo and LAN do not require a Relay allocation. See [Online co-op](Player.md#online-co-op) and [multiplayer requirements](../GameRequirements.md#6-multiplayer).
 
 ## Decision record template
 For each significant decision, add:

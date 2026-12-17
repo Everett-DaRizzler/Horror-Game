@@ -1,6 +1,6 @@
 # Playing as the Alder Reach walker
 
-Open the repository’s `HorrorGame` folder in Unity 6000.7.0f1. Choose **Alder Reach → Open the valley** and press Play. Click the Game view to give it keyboard and mouse focus. The walker starts next to the Route 6 shelter. The game starts in solo mode.
+Open the repository’s `HorrorGame` folder in Unity 6000.7.0f1. Choose **Alder Reach → Open the valley** and press Play. Click the Game view to give it keyboard and mouse focus. The walker starts next to the Route 6 shelter. The game starts in solo mode. There are no human NPCs.
 
 ## Controls
 
@@ -43,22 +43,37 @@ Keep using the movement keys in water. The player slows and raises his knees as 
 
 Both clients use the same storm and share the player's depth through four bits in the existing motion packet. A partner can see wading, swimming and the transition back to walking. Use matching project versions for the two clients. Small drifting branches and individual splashes are local effects.
 
+## Set up co-op
+
+Use the same game update on every computer. Choose one download per player.
+
+- **Existing co-op project** — Close the Unity Editor. Extract **Alder Reach - Online - Update.zip** to a temporary folder. Copy both `Assets` and `Packages` into the existing `HorrorGame` folder alongside `ProjectSettings`. Merge the folders and replace matching files. Keep the other files in place.
+- **New player** — Extract **Alder Reach - Online - Full Unity Project.zip** into a new folder. In Unity Hub, choose **Projects → Add → Add project from disk** and select the extracted `HorrorGame` folder.
+
+Open the project in **Unity 6000.7.0f1** with internet access for package downloads. Keep the existing Unity project link. Wait for compilation, choose **Alder Reach → Open the valley**, press Play and click the Game view.
+
+One host can play with up to four guests. Everyone must use the same mode. If even one guest is on another network, choose **Online** for everyone, including players on the host's Wi-Fi.
+
+## Online co-op
+
+1. The host presses **F2 → Online (O) → Host Online (H)**. Wait for the join code. Choose **Copy code (C)** and send it privately to trusted players. Anyone with the code can try to join. Keep the game running.
+2. Each guest presses **F2 → Online (O)**, clicks the join code field or presses **Tab**, then types the code or pastes with **Ctrl+V**. Choose **Join Online** or press **Enter**.
+3. Press **F2** to check the connected count. The host can reopen this menu to copy the code again. **Escape** cancels a pending connection. A new session needs a new code.
+
+Hosting or joining online starts anonymous Unity Authentication automatically. Unity Relay connects players without exchanging IP addresses or forwarding ports. A network that blocks Relay traffic or an outage can still prevent a connection.
+
 ## Up to five players on a trusted local network
 
-One person hosts and up to four others join. The host counts toward the five-player limit. Use network protocol 11 on every computer. The original project, the flashlight update and Last Watch on their own are older versions.
+1. The host presses **F2 → Local network (N) → Host LAN (H)**.
+2. Guests press **F2 → Local network (N)**, click the address field or press **Tab**, then enter the host's local IPv4 address. Choose **Join LAN** or press **Enter**. The default `127.0.0.1` only reaches the same computer.
 
-- For an existing copy, stop Play and select **Assets → Import Package → Custom Package…**. Import the complete **Alder Reach - Five Players.unitypackage**. It includes Last Watch and the flashlight updates. Wait for compilation.
-- For a new copy, extract **Alder Reach - Five Players - Full Unity Project.zip** and add the extracted HorrorGame folder in Unity Hub. It already includes the update.
+LAN still uses direct UDP on port 7777 with protocol 11. Use a trusted local network. LAN has no transport encryption and requires no Relay connection or service sign-in.
 
-1. Open the valley and press Play on each computer.
-2. On one computer press **F2**, then **Host LAN** or **H**. The test uses Unity Transport on UDP port 7777.
-3. Each guest should press **F2**, select the host address field with the mouse or Tab, and enter the first computer’s LAN IPv4 address. Select **Join** or press Enter. The default 127.0.0.1 only reaches the same computer.
-4. Each person who wants to send voice can enable **Microphone** or press **V** in the menu. Resume play and talk normally. Speech is clear up to 3 m, fades as you separate and cuts out at 18 m. Hold right mouse to reach every living teammate by radio at any distance. Each sender opts in separately. The microphone starts off. The radio animation also works in solo and with the microphone off.
-5. Select **Leave session** or press **L** in the open menu to return to solo. Leaving resets microphone consent. Moving between solo and co-op resets the spawn point.
+## During either session
 
-F2 shows the connected count. If a sixth player gets the full-session message, someone must leave before the new guest retries. A late arrival starts at an available Route 6 spot with the current group evidence and world state. The two front seats in each car remain separate. If the host leaves, the session ends.
-
-This is a direct-IP test. It does not include Internet matchmaking, relay, account authentication, transport encryption or host migration. Use a trusted LAN. Host and client independently simulate their own movement. Positions, aim, equipment and exertion are replicated. The host checks access, proximity and seat occupancy. Starting a new session resets these states. The game has no additional human NPCs.
+- The microphone starts off. Each player can press **F2 → Microphone (V)** to opt in, then resume play. Speech is clear up to 3 m and fades to silence at 18 m. Hold right mouse to reach all living teammates by radio. The radio animation also works in solo and with the microphone off.
+- **F2** shows the connected count. If the group is full, a player must leave before another can join. Late arrivals start at an available Route 6 spot with the group's evidence and world state. The host checks access, proximity and occupancy of each car's two front seats. Each player's computer simulates their movement and shares position, aim, equipment and exertion.
+- Press **F2 → Leave session (L)** to return to solo. Leaving turns the microphone off. Changing between solo and co-op resets the spawn point. If the host chooses **End session (L)** or disconnects, the session ends for everyone. There is no host migration.
 
 ## Project files
 
@@ -66,7 +81,7 @@ This is a direct-IP test. It does not include Internet matchmaking, relay, accou
 - `Assets/AlderReach/Player/Walker/Alder Walker.prefab` holds the 19-joint body. Its mesh banks and the market entrance asset must stay with their Unity metadata. The player is instantiated when the scene starts.
 - `Player/Scripts` contains the controls, session menu, movement, body animation, contact sounds and voice processing. `Player/Editor` contains the clothing, head, hand and prop mesh generators. The two compact geometry files there come from the original Blender field kit.
 - `Player/Art` contains the face and hand texture references generated from the approved original character. The garment maps, hair, hand poses and facial deformations are custom. The 64 mono sound clips in `Player/Foley` are original synthesized sounds.
-- The installed networking package is Netcode for GameObjects 2.14.0. `Assets/DefaultNetworkPrefabs.asset` includes the current walker. The scene creates a host or client only when requested.
+- Networking uses Netcode for GameObjects 2.14.0 and Unity Multiplayer Services 2.5.1. `Assets/DefaultNetworkPrefabs.asset` includes the current walker. The scene creates a host or client only when requested.
 
 The original non-playable environment builder generates a separate fresh scene. Open the equipped valley to play. **Alder Reach → Player → Check player references** and **Alder Reach → Check scene references** run validation. Baking a new walker creates a new asset folder and updates the valley's player reference. Normal play needs no rebake.
 
@@ -76,7 +91,7 @@ The later storm test exercised 48 landing attempts, including 14 that needed an 
 
 ## Original walker validation on December 16, 2026
 
-The [five-player milestone](ImplementationStatus.md#five-player-lan) records the current tests. The checks below describe the original baseline. See [Last Watch checks](LastWatch.md#checks) for protocol 10.
+The [five-player milestone](ImplementationStatus.md#five-player-lan) records the LAN tests. The checks below describe the original baseline. See [Last Watch checks](LastWatch.md#checks) for protocol 10.
 
 Unity Editor Play Mode covered spawning, walking, jumping and landing, the original sprint exhaustion and recovery (now removed), flashlight and radio state, the map, survey handoff, and operation of the market door. A short ground-contact and walking probe passed at each of the ten reference viewpoints. Testing did not follow every route between them.
 

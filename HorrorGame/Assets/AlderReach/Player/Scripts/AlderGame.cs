@@ -9,7 +9,7 @@ namespace Alder
 {
     // The one scene camera belongs to this computer. Network prefabs never contain a camera or listener.
     [RequireComponent(typeof(AlderSurvey),typeof(Camera),typeof(AudioListener))]
-    public sealed class AlderGame : MonoBehaviour
+    public sealed partial class AlderGame : MonoBehaviour
     {
         public ReachPlayer player;
         public Texture2D chart;
@@ -100,7 +100,10 @@ namespace Alder
         }
         public void Possess(ReachPlayer avatar)
         {
-            Local=avatar;connecting=false;MapVisible=false;SetMenu(false);
+            Local=avatar;MapVisible=false;
+            // Keep the panel up while an online host waits for the Relay bind.
+            connecting=pendingCode!=null;
+            SetMenu(connecting);
             Follow(avatar);
         }
         public void Rescue(){if(Local)Local.ReturnToStart();}
@@ -143,34 +146,54 @@ namespace Alder
         }
         void OnDestroy()
         {
-            if(session){if(session.IsListening)session.Shutdown();Destroy(session.gameObject);}
+            ClearOnline();
+            if(session)
+            {
+                DetachSession();
+                if(session.IsListening&&!session.ShutdownInProgress)session.Shutdown();
+                Destroy(session.gameObject);
+            }
             Application.runInBackground=previousBackground;Cursor.lockState=oldLock;Cursor.visible=oldVisible;
         }
         public bool Connect(bool host,string ip,bool loopbackOnly=false)
         {
-            if(session||Surveying)return false;
+            if(session||RelayBusy||Surveying)return false;
             if(!IPAddress.TryParse(ip,out var parsed)||parsed.AddressFamily!=System.Net.Sockets.AddressFamily.InterNetwork)
             {status="Enter the host's IPv4 address.";return false;}
-            var go=new GameObject("Alder Reach   /   LAN session");go.SetActive(false);
+            return StartConnection(host,t=>t.SetConnectionData(host?"127.0.0.1":ip,Port,
+                host?(loopbackOnly?"127.0.0.1":"0.0.0.0"):null),host?"Hosting on port 7777":"Connecting to "+ip);
+        }
+        bool StartConnection(bool host,Action<UnityTransport> configure,string label)
+        {
+            var go=new GameObject(OnlineSession?"Alder Reach   /   Online session":"Alder Reach   /   LAN session");
+            go.SetActive(false);
             var transport=go.AddComponent<UnityTransport>();
             session=go.AddComponent<NetworkManager>();
             session.NetworkConfig=new NetworkConfig{
                 PlayerPrefab=player.gameObject,NetworkTransport=transport,TickRate=30,
                 EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=11};
-            transport.SetConnectionData(host?"127.0.0.1":ip,Port,host?(loopbackOnly?"127.0.0.1":"0.0.0.0"):null);
+            try{configure(transport);}
+            catch(Exception)
+            {
+                Destroy(go);session=null;ClearOnline();
+                Application.runInBackground=previousBackground;
+                status="Could not configure the connection. Try again.";
+                return false;
+            }
             go.SetActive(true);
             Array.Clear(occupants,0,occupants.Length);
             if(host)session.ConnectionApprovalCallback=Approve;
             session.OnClientDisconnectCallback+=Disconnected;
+            session.OnTransportFailure+=TransportFailed;
             if(Local){Local.voice.StopTalking();Local.gameObject.SetActive(false);Destroy(Local.gameObject);Local=null;}
             Application.runInBackground=true;connecting=true;since=Time.realtimeSinceStartup;
             if(inquiry)inquiry.ResetRound();
             Sync(default,default,true);SetDoor(true);weather.Apply(0);weather.torch.enabled=false;
             bool ok=false;
             try{ok=host?session.StartHost():session.StartClient();}
-            catch(Exception ex){Debug.LogException(ex);}
+            catch(Exception ex){Debug.LogWarning("Session startup failed ("+ex.GetType().Name+").");}
             if(!ok){Leave("Could not open the session.");return false;}
-            status=host?"Hosting on port 7777":"Connecting to "+ip;
+            status=label;
             return true;
         }
         void Approve(NetworkManager.ConnectionApprovalRequest request,NetworkManager.ConnectionApprovalResponse reply)
@@ -186,28 +209,44 @@ namespace Alder
             reply.Position=StartPoint(slot);
             reply.Rotation=Quaternion.Euler(0,StartYaw(slot),0);
         }
+        void DetachSession()
+        {
+            session.OnClientDisconnectCallback-=Disconnected;
+            session.OnTransportFailure-=TransportFailed;
+        }
+        void TransportFailed()
+        {
+            if(leaving)return;
+            status=OnlineSession?"Relay connection lost. Host again or request a new code.":"Network connection lost.";
+            returnSolo=true;
+        }
         void Disconnected(ulong id)
         {
-            if(!session||leaving)return;
+            if(!session||leaving||returnSolo)return;
             if(session.IsServer&&id!=NetworkManager.ServerClientId){
                 int slot=ArrivalSlot(id);
                 if(slot>0)occupants[slot]=0;
                 return;
             }
-            status=session.DisconnectReason==FullSession?FullSession:"Disconnected. Returning to solo.";
+            status=session.DisconnectReason==FullSession?FullSession:
+                !OnlineSession?"Disconnected. Returning to solo.":
+                connecting?"Couldn't join. The game may be full. Check the code and ask the host if a spot is open.":
+                "Lost the online session. Check with the host and try again.";
             returnSolo=true;
         }
         public void Leave(string message="Playing solo")
         {
-            if(!session)return;
+            if(RelayBusy){CancelOnline();return;}
+            if(!session||leaving)return;
+            ClearOnline();
             Array.Clear(occupants,0,occupants.Length);status=message;connecting=false;leaving=true;returnSolo=false;MicAllowed=false;
-            session.OnClientDisconnectCallback-=Disconnected;
+            DetachSession();
             if(Local){Local.voice.StopTalking();Local=null;}
-            session.Shutdown();
+            if(!session.ShutdownInProgress)session.Shutdown();
         }
         public void Survey(bool enabled)
         {
-            if(session||!Local)return;
+            if(session||RelayBusy||!Local)return;
             if(enabled)
             {
                 ShowMap(false);if(inquiry)inquiry.Dismiss();menu=false;Capture(false);
@@ -219,137 +258,6 @@ namespace Alder
                 weather.torch.enabled=false;view.fieldOfView=67;Follow(Local);Capture(true);
             }
         }
-        // The project uses the Input System exclusively. Runtime IMGUI has no input
-        // events in that mode, so Update and the renderer share these panel coordinates.
-        const float PanelWidth=552,PanelHeight=412;
-        static readonly Rect HostButton=new Rect(28,114,144,42);
-        static readonly Rect AddressBox=new Rect(184,114,208,42);
-        static readonly Rect JoinButton=new Rect(404,114,120,42);
-        static readonly Rect LeaveButton=new Rect(28,114,496,42);
-        static readonly Rect MicButton=new Rect(28,169,496,52);
-        static readonly Rect ResumeButton=new Rect(28,344,496,43);
-        bool editing,selected;
-        int caret;
-        Vector2 pointer;
-
-        static float MenuScale(float w,float h)
-        {
-            return Mathf.Max(.001f,Mathf.Min(Mathf.Clamp(h/900f,1f,1.5f),
-                Mathf.Min(w/(PanelWidth+22f),h/(PanelHeight+22f))));
-        }
-        static Vector2 MenuPoint(Vector2 screen,float w,float h)
-        {
-            float scale=MenuScale(w,h);
-            return new Vector2((screen.x-w*.5f)/scale+PanelWidth*.5f,
-                (h*.5f-screen.y)/scale+PanelHeight*.5f);
-        }
-        void SetMenu(bool open)
-        {
-            menu=open;editing=selected=false;wasOn=false;prompt=null;
-            Capture(!open);
-        }
-        void SelectAddress()
-        {
-            editing=selected=true;caret=address.Length;
-        }
-        void JoinAddress()
-        {
-            // Reject legacy abbreviated and octal forms accepted by IPAddress.TryParse.
-            string[] octets=address.Split('.');
-            bool valid=octets.Length==4;
-            foreach(string part in octets)
-                valid&=part.Length>0&&part.Length<=3&&(part.Length==1||part[0]!='0')&&byte.TryParse(part,out _);
-            if(!valid){status="Enter four numbers from 0 to 255, separated by dots.";SelectAddress();return;}
-            editing=selected=false;
-            Connect(false,address);
-        }
-        void EditAddress(Keyboard k,bool modifier)
-        {
-            if(modifier&&k.vKey.wasPressedThisFrame)
-            {
-                var text=(GUIUtility.systemCopyBuffer??"").Trim();
-                bool numeric=text.Length>0&&text.Length<=15;
-                foreach(char c in text)if(c!='.'&&(c<'0'||c>'9')){numeric=false;break;}
-                if(numeric)
-                {
-                    address=text;caret=text.Length;editing=true;selected=false;status="Playing solo";
-                }
-                else status="Copy a host IPv4 address, then paste it here.";
-                return;
-            }
-            if(k.tabKey.wasPressedThisFrame){SelectAddress();return;}
-            if(!editing)return;
-            if(modifier)
-            {
-                if(k.aKey.wasPressedThisFrame)SelectAddress();
-                if(k.cKey.wasPressedThisFrame)GUIUtility.systemCopyBuffer=address;
-                return;
-            }
-            if(k.leftArrowKey.wasPressedThisFrame||k.homeKey.wasPressedThisFrame)
-            {caret=selected||k.homeKey.wasPressedThisFrame?0:Mathf.Max(0,caret-1);selected=false;}
-            if(k.rightArrowKey.wasPressedThisFrame||k.endKey.wasPressedThisFrame)
-            {caret=selected||k.endKey.wasPressedThisFrame?address.Length:Mathf.Min(address.Length,caret+1);selected=false;}
-            bool back=k.backspaceKey.wasPressedThisFrame;
-            if(back||k.deleteKey.wasPressedThisFrame)
-            {
-                if(selected){address="";caret=0;selected=false;}
-                else if(back&&caret>0)address=address.Remove(--caret,1);
-                else if(!back&&caret<address.Length)address=address.Remove(caret,1);
-                status="Playing solo";
-            }
-            // The number row and keypad place zero at different ends in the Key enum.
-            for(int i=0;i<10;i++)
-            {
-                Key row=i==0?Key.Digit0:(Key)((int)Key.Digit1+i-1);
-                Key pad=i==0?Key.Numpad0:(Key)((int)Key.Numpad1+i-1);
-                if(k[row].wasPressedThisFrame||k[pad].wasPressedThisFrame)TypeAddress((char)('0'+i));
-            }
-            if(k.periodKey.wasPressedThisFrame||k.numpadPeriodKey.wasPressedThisFrame)TypeAddress('.');
-        }
-        void TypeAddress(char c)
-        {
-            if(selected){address="";caret=0;selected=false;}
-            if(address.Length>=15)return;
-            address=address.Insert(caret++,c.ToString());status="Playing solo";
-        }
-        void MenuInput(Keyboard k,Mouse m)
-        {
-            pointer=m!=null?MenuPoint(m.position.ReadValue(),Screen.width,Screen.height):new Vector2(-1,-1);
-            bool click=m!=null&&m.leftButton.wasPressedThisFrame;
-            bool modifier=k!=null&&(k.ctrlKey.isPressed||k.leftMetaKey.isPressed||k.rightMetaKey.isPressed);
-            if(connecting)
-            {
-                if(click&&LeaveButton.Contains(pointer))Leave();
-                return;
-            }
-            if(click&&ResumeButton.Contains(pointer)){SetMenu(false);return;}
-            if(click&&!AddressBox.Contains(pointer))editing=selected=false;
-            if((click&&MicButton.Contains(pointer))||(k!=null&&!modifier&&k.vKey.wasPressedThisFrame))
-            {
-                MicAllowed=!MicAllowed;
-                if(!MicAllowed&&Local)Local.voice.StopTalking();
-                return;
-            }
-            if(session)
-            {
-                if((click&&LeaveButton.Contains(pointer))||(k!=null&&!modifier&&k.lKey.wasPressedThisFrame))Leave();
-                return;
-            }
-            if(click&&AddressBox.Contains(pointer))
-            {
-                if(!editing)SelectAddress();
-                else
-                {
-                    selected=false;
-                    caret=Mathf.Clamp(Mathf.RoundToInt((pointer.x-AddressBox.x-12)/10f),0,address.Length);
-                }
-            }
-            if(k!=null)EditAddress(k,modifier);
-            if((click&&HostButton.Contains(pointer))||(k!=null&&!modifier&&k.hKey.wasPressedThisFrame))
-            {editing=selected=false;Connect(true,"127.0.0.1");return;}
-            if((click&&JoinButton.Contains(pointer))||(k!=null&&(k.enterKey.wasPressedThisFrame||k.numpadEnterKey.wasPressedThisFrame)))
-                JoinAddress();
-        }
         void Update()
         {
             float dt=Mathf.Min(.1f,Time.deltaTime);
@@ -360,10 +268,17 @@ namespace Alder
                 if(session&&(session.IsListening||session.ShutdownInProgress))return;
                 if(session)Destroy(session.gameObject);
                 session=null;leaving=false;Application.runInBackground=previousBackground;
-                bool retry=menu&&status!="Playing solo";
+                bool retry=status!="Playing solo";
                 var result=status;Solo();status=result;if(retry)SetMenu(true);return;
             }
-            if(connecting&&Time.realtimeSinceStartup-since>12){Leave("Host timed out.");return;}
+            MonitorRelay();
+            if(connecting&&Time.realtimeSinceStartup-since>(OnlineSession?20:12))
+            {
+                Leave(!OnlineSession?"Host timed out.":pendingCode!=null?
+                    "Relay timed out. Check your network and try again.":
+                    "Join timed out. Check that the host is online, has room and sent the current code.");
+                return;
+            }
             if(marketDoor)
             {
                 bool moving=angle!=0;
@@ -373,7 +288,7 @@ namespace Alder
             }
             var k=Keyboard.current;var m=Mouse.current;
             if(Local&&Local.Incapacitated){wasOn=false;prompt=null;return;}
-            if(k!=null&&k.f8Key.wasPressedThisFrame&&!session){Survey(!Surveying);return;}
+            if(k!=null&&k.f8Key.wasPressedThisFrame&&!session&&!RelayBusy){Survey(!Surveying);return;}
             if(Surveying)return;
             if(inquiry&&!menu&&inquiry.Handle(k,Application.isFocused)){
                 wasOn=false;prompt=null;
@@ -386,6 +301,7 @@ namespace Alder
             {
                 consumed=true;
                 if(MapVisible)ShowMap(false);
+                else if(menu&&RelayBusy)CancelOnline();
                 else if(menu&&connecting)Leave();
                 else SetMenu(!menu);
             }
@@ -483,79 +399,6 @@ namespace Alder
         static void Box(Rect r,Color outline,Color color)
         {
             Fill(r,outline);Fill(new Rect(r.x+1,r.y+1,r.width-2,r.height-2),color);
-        }
-        void CommandBox(Rect r,string text,string shortcut,bool main=false)
-        {
-            bool hover=r.Contains(pointer);
-            var surface=main?(hover?Ivory:Ochre):(hover?Active:Ink);
-            Box(r,main?surface:hover?Ochre:Edge,surface);
-            GUI.Label(new Rect(r.x+14,r.y,r.width-69,r.height),text,main?primary:action);
-            var hint=new Rect(r.xMax-55,r.center.y-11,43,22);
-            Fill(hint,main?new Color(.094f,.133f,.106f,.11f):Recess);
-            GUI.Label(hint,shortcut,main?primaryKey:key);
-        }
-        void DrawAddress()
-        {
-            Box(AddressBox,editing||AddressBox.Contains(pointer)?Ochre:Edge,Recess);
-            float x=AddressBox.x+12;
-            if(selected&&address.Length>0)
-                Fill(new Rect(x-1,AddressBox.y+8,address.Length*10+2,26),new Color(.30f,.37f,.267f));
-            for(int i=0;i<address.Length;i++)
-                GUI.Label(new Rect(x+i*10-2,AddressBox.y,14,AddressBox.height),address[i].ToString(),digit);
-            if(editing&&!selected&&Mathf.Repeat(Time.unscaledTime,1)<.6f)
-                Fill(new Rect(x+caret*10,AddressBox.y+10,1.5f,22),Ochre);
-            if(!editing&&address.Length==0)GUI.Label(new Rect(x,AddressBox.y,145,42),"Host IPv4 address",small);
-            if(!editing)GUI.Label(new Rect(AddressBox.xMax-37,AddressBox.y,30,42),"TAB",key);
-        }
-        void Binding(float x,float y,string shortcut,string task)
-        {
-            var r=new Rect(x,y,56,23);
-            Box(r,Edge,Recess);GUI.Label(r,shortcut,key);
-            GUI.Label(new Rect(x+65,y,89,23),task,caption);
-        }
-        void DrawMenu(float w,float h)
-        {
-            Fill(new Rect(0,0,w,h),new Color(.006f,.017f,.014f,.59f));
-            var prev=GUI.matrix;
-            float scale=MenuScale(w,h);
-            GUI.matrix=Matrix4x4.TRS(new Vector3((w-PanelWidth*scale)*.5f,(h-PanelHeight*scale)*.5f,0),
-                Quaternion.identity,new Vector3(scale,scale,1));
-            try
-            {
-                Fill(new Rect(4,7,PanelWidth,PanelHeight),new Color(0,0,0,.32f));
-                Box(new Rect(0,0,PanelWidth,PanelHeight),Edge,Ink);
-                Fill(new Rect(28,0,71,3),Ochre);
-                GUI.Label(new Rect(28,15,320,37),"Alder Reach",title);
-                for(int i=0;i<4;i++)Fill(new Rect(404+i*5,41-i*4,3,4+i*4),i<2||session?Ochre:Edge);
-                GUI.Label(new Rect(433,24,98,26),"CHANNEL 06",highlight);
-                bool connected=session&&session.IsConnectedClient&&!leaving;
-                string line=connected?(session.IsHost?"Hosting on LAN":"Joined "+address)+"    /    "+
-                    session.ConnectedClientsIds.Count+" of "+PlayerLimit+" connected":
-                    status=="Playing solo"?"Playing solo    /    Host up to "+PlayerLimit+" players on LAN":status;
-                GUI.Label(new Rect(29,51,495,23),line,caption);
-                Fill(new Rect(28,83,496,1),Edge);
-                GUI.Label(new Rect(28,89,165,21),session?"SESSION":"LOCAL NETWORK",highlight);
-                if(session)CommandBox(LeaveButton,connecting?"Cancel connection":"Leave session",connecting?"ESC":"L");
-                else
-                {
-                    GUI.Label(new Rect(185,89,305,21),"HOST IPv4 ADDRESS",highlight);
-                    CommandBox(HostButton,"Host LAN","H");DrawAddress();
-                    CommandBox(JoinButton,"Join","Enter");
-                }
-                if(!connecting&&MicButton.Contains(pointer))Fill(MicButton,Active);
-                GUI.Label(new Rect(30,171,303,21),"Microphone",action);
-                GUI.Label(new Rect(30,193,409,23),"Open mic nearby (18 m). Hold right mouse for radio.",small);
-                GUI.Label(new Rect(447,182,37,25),MicAllowed?"ON":"OFF",MicAllowed?highlight:small);
-                var box=new Rect(486,183,32,23);
-                Box(box,MicAllowed?Ochre:Edge,Recess);GUI.Label(box,"V",key);
-                Fill(new Rect(28,232,496,1),Edge);
-                Binding(28,248,"WASD","Walk");Binding(198,248,"Shift","Sprint");Binding(368,248,"Space","Jump");
-                Binding(28,280,"F","Flashlight");Binding(198,280,"M","Map");Binding(368,280,"E","Interact");
-                if(inquiry)GUI.Label(new Rect(29,311,493,25),"J   /   Filed papers          M then Tab   /   Street directory",small);
-                if(connecting)GUI.Label(ResumeButton,"Waiting for the host…",small);
-                else CommandBox(ResumeButton,"Resume","ESC",true);
-            }
-            finally{GUI.matrix=prev;}
         }
         void OnGUI()
         {

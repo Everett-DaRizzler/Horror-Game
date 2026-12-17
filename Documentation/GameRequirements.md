@@ -76,7 +76,7 @@ Mechanics should support vulnerability, exploration, and cooperation rather than
 - The shared world should be coherent and consistent for all players.
 - Do not use asymmetric hallucinations or invisible-to-one-player world events as a horror mechanic.
 - AI, scripted encounters, doors, progression, and interactable state must be designed with an explicit authority/synchronization model.
-- Use Unity Netcode for GameObjects for the five-player LAN session. The production service and hosting model are still open.
+- Use Unity Netcode for GameObjects for both direct LAN play and online co-op by Unity Relay join code. Everyone in a session uses the same mode. Keep solo and LAN independent of online sign-in.
 
 ## 7. Story and mystery
 - The opening should be deliberately unexplained: players do not initially know exactly why they are there or what they are doing.

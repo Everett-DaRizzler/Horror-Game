@@ -4,11 +4,21 @@ Last updated on December 17, 2026.
 
 ## Current milestone
 
-The Alder Reach environment is available in Unity. See [Alder Reach](AlderReach.md) for the scene, controls, asset layout, build tools, and limitations. The equipped scene starts in first person. See [the player handoff](Player.md) for controls, LAN setup and test boundaries. The creative requirements remain in [Game Requirements](../GameRequirements.md).
+The Alder Reach environment is available in Unity. See [Alder Reach](AlderReach.md) for the scene, controls, asset layout, build tools, and limitations. The equipped scene starts in first person. See [the player handoff](Player.md) for controls, co-op setup and test boundaries. The creative requirements remain in [Game Requirements](../GameRequirements.md).
+
+## Online co-op
+
+The [F2 menu](Player.md#online-co-op) adds online hosting and joining by code for one host and up to four guests. Unity Multiplayer Services 2.5.1 handles Relay connections over DTLS with on-demand anonymous sign-in. The host must stay connected. All players use the same mode. Solo and direct LAN remain available without Relay.
+
+The [setup guide](Player.md#set-up-co-op) covers the full Unity project and the smaller update for existing players. Both the game assets and package files are required.
+
+The December 17 Play Mode check used the live Relay service from one PC. Five anonymous test users shared the same roster, positions, equipment, door and evidence. Synthetic voice reached the eight intended nearby recipients across two groups and all 20 directed radio paths, with no unintended deliveries. A sixth user was refused, joined after a slot opened and received the existing door and evidence state. The four guests returned to solo when the host left. The LAN suite passed all 44 checks again.
+
+A separate test covered a cancelled request, retry, typed and pasted codes, return to LAN and joining after the host had stopped. A stale code can take 20 seconds to time out. These tests used independent network endpoints and one rendered world. They did not measure separate households, physical microphones or a standalone player build.
 
 ## Five-player LAN
 
-The [current LAN version](Player.md#up-to-five-players-on-a-trusted-local-network) uses protocol 11. AlderGame handles approval and the connection count. ReachRecovery and ReachAccess support assigned starting places and per-player returns. RadioVoice routes separate streams per teammate. Soundscape and RiverFlow support a full party. No new packages, scenes or prefab changes.
+The [LAN version](Player.md#up-to-five-players-on-a-trusted-local-network) uses protocol 11. AlderGame handles approval and the connection count. ReachRecovery and ReachAccess support assigned starting places and per-player returns. RadioVoice routes separate streams per teammate. Soundscape and RiverFlow support a full party. The LAN milestone required no new packages, scenes or prefab changes.
 
 Two Unity Play Mode runs passed 44 group checks with separate Unity Transport endpoints on one computer. The tests included rosters from two to five, concurrent attempts at the final place, a sixth-player denial, guest shutdown, reconnect, occupied seats, late-join evidence, shared threat state, each player freezing the Veil, water tracking, isolated and simultaneous respawns, split conversation groups and all 20 directed voice paths. The existing two-player tests also passed. The group tests used one rendered world and synthetic speech. Five physical computers, headset quality and performance across a home network remain unverified.
 
