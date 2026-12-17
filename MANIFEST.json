@@ -1,0 +1,85 @@
+{
+  "bundle": "Horror Game Codex Agent Team",
+  "agent_count": 14,
+  "agents": [
+    {
+      "file": "lead-development.toml",
+      "name": "lead_development",
+      "title": "Lead Development & Integration Agent"
+    },
+    {
+      "file": "modeling-specialist.toml",
+      "name": "modeling_specialist",
+      "title": "3D Modeling & Geometry Specialist"
+    },
+    {
+      "file": "lighting-specialist.toml",
+      "name": "lighting_specialist",
+      "title": "Lighting Specialist"
+    },
+    {
+      "file": "materials-specialist.toml",
+      "name": "materials_specialist",
+      "title": "Materials & Surface Specialist"
+    },
+    {
+      "file": "animation-specialist.toml",
+      "name": "animation_specialist",
+      "title": "Animation Specialist"
+    },
+    {
+      "file": "sound-designer.toml",
+      "name": "sound_designer",
+      "title": "Sound Designer"
+    },
+    {
+      "file": "audio-systems-engineer.toml",
+      "name": "audio_systems_engineer",
+      "title": "Audio Systems Engineer"
+    },
+    {
+      "file": "technical-artist.toml",
+      "name": "technical_artist",
+      "title": "Technical Artist"
+    },
+    {
+      "file": "vfx-artist.toml",
+      "name": "vfx_artist",
+      "title": "VFX Artist"
+    },
+    {
+      "file": "creature-ai.toml",
+      "name": "creature_ai_specialist",
+      "title": "Creature AI Specialist"
+    },
+    {
+      "file": "level-designer.toml",
+      "name": "level_designer",
+      "title": "Level Designer"
+    },
+    {
+      "file": "gameplay-engineer.toml",
+      "name": "gameplay_engineer",
+      "title": "Gameplay Engineer"
+    },
+    {
+      "file": "narrative-director.toml",
+      "name": "narrative_director",
+      "title": "Narrative Director"
+    },
+    {
+      "file": "performance-qa.toml",
+      "name": "performance_qa_engineer",
+      "title": "Performance & QA Engineer"
+    }
+  ],
+  "documents": [
+    "AGENTS.md",
+    "Documentation/GameRequirements.md",
+    "Documentation/Development/AgentCollaborationProtocol.md",
+    "Documentation/Development/ArchitectureDecisions.md",
+    "Documentation/Development/ImplementationStatus.md",
+    "README.md",
+    "START_HERE_CODEX_PROMPT.md"
+  ]
+}

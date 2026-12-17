@@ -1,0 +1,127 @@
+# Game Requirements & Creative Direction
+
+**Document status:** Baseline v1.0 — approved creative direction  
+**Project type:** First-person psychological / survival / atmospheric horror  
+**Players:** Single-player and two-player cooperative multiplayer  
+**Target playtime:** Approximately a couple of hours; exact length remains flexible
+
+This document is the source of truth for Codex and all specialist agents. Do not silently reinterpret or expand these requirements. If a change would materially alter the experience, ask the user.
+
+## 1. Core experience
+Create a highly suspenseful horror experience. The primary source of fear is anticipation, uncertainty, and the feeling that something is wrong—not constant jumpscares or nonstop combat. The game should be frightening even during quiet moments when no creature is visible.
+
+The desired emotional arc is:
+- Initially calm, inviting, and almost ordinary.
+- Gradually uneasy as environmental details and weather shift.
+- Increasingly tense as creatures are glimpsed and unexplained events accumulate.
+- Occasionally intense through carefully placed jumpscares and chases.
+- Concludes with an escape or outcome that remains ambiguous and leaves the central mystery unresolved.
+
+## 2. Setting and visual identity
+- An isolated small town surrounded by a substantial forest.
+- Places should look broadly normal and believable, not like every location is an obviously ruined horror set.
+- The wrongness should come from subtle inconsistencies, absence, sound, timing, small changes, and unexplained presences.
+- The world should have a wet, dark, atmospheric visual identity.
+- Rain and/or fog should persist through the main horror portion of the game.
+- For the current playable valley, the December 16 environment direction calls for darkness, persistent rainfall, fog and wet ground throughout the map, including the starting location. The earlier idea of a sunny opening followed by a storm is reserved for future story development.
+- A day/night cycle is desired, but the exact implementation and duration must be designed and approved during development.
+- Realistic materials, natural lighting, believable geometry, and restrained environmental detail are important.
+
+## 3. Horror and pacing
+- Psychological horror, survival horror, and atmospheric horror are combined.
+- Suspense is the dominant fear mechanism.
+- Jumpscares and chases are occasional, purposeful accents—not the default encounter pattern.
+- Use quiet, negative space, distant movement, uncertain sounds, and familiar locations that have subtly changed.
+- Examples of desired events include:
+  - Footsteps that seem to continue when the player stops, then disappear.
+  - A door found open after players remember closing it.
+  - A familiar location containing a small unexplained change on return.
+  - A distant creature seen briefly through fog, which turns and runs away after a hidden trigger is crossed.
+- These examples are creative targets, not mandatory scripted scenes; preserve their spirit.
+
+## 4. Creatures
+- Include a small number of creatures.
+- The primary creature is humanoid.
+- Creatures should generally contribute to suspense through distant sightings, partial visibility, unusual movement, presence, and uncertainty.
+- They should not constantly approach, attack, or interact with players.
+- Some encounters should be authored with invisible triggers and carefully directed sequences.
+- Some encounters should use autonomous AI behavior.
+- Combine authored encounters and AI-driven behavior without making the distinction obvious to players.
+- Selected encounters may include jumpscares or chases.
+- The creature AI must be configurable and documented, with clear states, transitions, perception rules, navigation, search behavior, and recovery.
+- Avoid omniscient AI, unfair teleportation, and repetitive detection-radius attacks unless a specific scripted sequence is approved.
+
+## 5. Player experience and mechanics
+Current approved direction:
+- First-person perspective. Both co-op players use the same approved character. Partners see the full body in a dark green hoodie with the hood down, worn jeans and brown boots.
+- Single-player and two-player co-op.
+- Flashlight can be switched on and off.
+- Flashlight battery does not deplete.
+- Walk at 2.1875 m/s on clear, level ground. Hold Shift to run at 5.8125 m/s without stamina depletion. Keep jumping, water resistance and movement-responsive breathing. No health bar.
+- Places to hide.
+- Players can enter furnished homes, public buildings and parked cars. Pressing E opens and closes hinged doors, operates room switches, and enters or leaves front seats. Some houses and vehicles start locked.
+- Players cannot lock or barricade doors under the current design.
+- Walkie-talkies for player communication. Hold right mouse to draw from the left rear jeans pocket and speak into the radio with the left hand. Keep the flashlight in the right hand.
+- M opens the town and surroundings map. F switches the flashlight, Space jumps and E interacts.
+- No weapons.
+- No player-specific hallucinations or events where one co-op player sees a different world event from the other.
+
+Mechanics should support vulnerability, exploration, and cooperation rather than combat power.
+
+## 6. Multiplayer
+- Support solo play and two-player cooperative play.
+- The shared world should be coherent and consistent for both players.
+- Do not use asymmetric hallucinations or invisible-to-one-player world events as a horror mechanic.
+- AI, scripted encounters, doors, progression, and interactable state must be designed with an explicit authority/synchronization model.
+- Use Unity Netcode for GameObjects for the approved two-player test. The production service and hosting model are still open.
+
+## 7. Story and mystery
+- The opening should be deliberately unexplained: players do not initially know exactly why they are there or what they are doing.
+- Story information is discovered through the world, locations, objects, environmental details, and optional fragments.
+- Players should gradually learn fragments without receiving a definitive explanation.
+- The central problem or cause must remain unresolved.
+- Multiple endings are desired.
+- Endings should be ambiguous and should not conclusively explain the mystery.
+- Maintain a story bible and a ledger of known facts, rumors, contradictions, and unanswered questions.
+- Do not add major lore, definitive explanations, or new central entities without user approval.
+
+## 8. Exploration and progression
+- Exploration should reveal and open new places over time.
+- Players should have reasons to explore, investigate, and navigate between town and forest locations.
+- Avoid turning the experience into a generic checklist simulator.
+- Objectives should emerge naturally from the situation and should expose players to uncertainty and risk.
+- Exact objectives, progression gates, and location sequence remain to be designed.
+
+## 9. Audio identity
+- Audio is a major contributor to suspense.
+- Prioritize believable environmental ambience, spatial distance, footsteps, surface-specific movement, wind, rain, distant sounds, creature vocalizations, and carefully controlled silence.
+- Runtime audio should support 3D positioning, distance attenuation, environmental reverb, occlusion, and dynamic transitions.
+- Sound should not constantly announce threats or over-explain what is happening.
+
+## 10. Visual and technical quality
+- Aim for grounded, believable realism rather than stylized or exaggerated horror.
+- Geometry, proportions, surface detail, lighting, materials, weather, animation, and sound must work together.
+- Build reusable systems and documented pipelines.
+- Performance must be measured and optimized without sacrificing the intended atmosphere unnecessarily.
+- Do not assume a specific Unity version, render pipeline, Blender version, input package, networking solution, target platform, or hardware specification. Inspect the real project and ask before foundational choices.
+
+## 11. Current non-goals and prohibited assumptions
+Unless the user explicitly changes the design:
+- No weapons or combat-focused progression.
+- No flashlight battery depletion.
+- No door locking or barricading by players.
+- No asymmetric player hallucinations.
+- No constant creature pursuit or constant jumpscares.
+- No definitive explanation of the central mystery.
+- No assumption that all environments must be ruined, bloody, or overtly sinister.
+- No unapproved render-pipeline migration, package installation, paid asset purchase, or external service.
+
+## 12. Acceptance principles
+A feature is not accepted merely because it compiles. Review it against:
+- Does it support suspense and the intended emotional arc?
+- Does it fit the ordinary-but-wrong world?
+- Is it consistent in single-player and two-player co-op?
+- Is it reusable, configurable, and documented?
+- Has it been validated in the actual project context?
+- Are performance costs understood?
+- Does it preserve the unresolved mystery?
