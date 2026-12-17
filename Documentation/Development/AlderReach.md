@@ -40,7 +40,7 @@ Use the saved scene to play. The old generator creates a fresh base study withou
 
 The storm pass extends wooded ground, routes, the river and contact effects across the 4,096 m square terrain. The ten major sites and residential district have been dressed for on-foot views. Several buildings remain exterior shells. Some plant silhouettes, roof edges and rock formations still repeat. Dynamic branches, individual splashes and windblown leaves are local visual effects. There are no human NPCs or automatic story clock.
 
-The equipped scene was tested in Editor Play Mode. The original build list still references the absent `Assets/OutdoorsScene.unity`. Use **Open the valley** for this scene. No standalone build, agreed frame-rate budget or full off-road collision certification is included.
+The equipped scene was tested in Editor Play Mode. The [night update](Night.md) sets the equipped valley as the startup scene. Use **Open the valley** in the Editor. No standalone build, agreed frame-rate budget or full off-road collision certification is included.
 
 ## Asset provenance
 

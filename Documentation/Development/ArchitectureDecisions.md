@@ -33,6 +33,17 @@ This file records approved technical decisions. Do not treat proposals as approv
 | Asset sourcing/licensing policy | Proposed | Prefer original or clearly licensed assets; document provenance |
 | CI/build pipeline | Not decided | Inspect repository and user workflow |
 
+## December 16–17, 2026 • Leave a Light
+
+| Subject | Status | Decision and consequence |
+| --- | --- | --- |
+| Night and lighting | Requested by the user | Hold at night after an early fade. The opening and night durations are tunable. Preserve stable puzzle circuits alongside independent failures and flicker. |
+| Investigation | Requested by the user, details implemented for playtesting | Two routes can be interleaved. The shared journal carries evidence, five addresses and a vehicle gain keys, and the final choice remains ambiguous. Progress lives for the session. |
+| Encounters | Requested by the user, tuning under review | One host directs the shared scene. The local camera renders one of two variants from replicated state. Use time and evidence to control escalating encounters. |
+| Sound | Requested by the user | Use original adaptive music and synthesized mechanical and environmental takes. Preserve local distance and occlusion. |
+
+[Implementation notes](Night.md) record ownership, perception, transitions and test boundaries. Both players need the same protocol 9 build.
+
 ## Decision record template
 For each significant decision, add:
 - ID and date
@@ -43,4 +54,3 @@ For each significant decision, add:
 - Consequences/tradeoffs
 - Approver
 - Affected systems/documents
-

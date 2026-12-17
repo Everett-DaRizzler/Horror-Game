@@ -41,12 +41,13 @@ namespace Alder
             public Vector2 velocity;
             public float yaw,pitch,up,load;
             public byte flags;
-            public bool Equals(Motion b) => position.Equals(b.position)&&velocity.Equals(b.velocity)&&yaw==b.yaw&&pitch==b.pitch&&up==b.up&&load==b.load&&flags==b.flags;
+            public bool reading;
+            public bool Equals(Motion b) => position.Equals(b.position)&&velocity.Equals(b.velocity)&&yaw==b.yaw&&pitch==b.pitch&&up==b.up&&load==b.load&&flags==b.flags&&reading==b.reading;
             public void NetworkSerialize<T>(BufferSerializer<T> s) where T:IReaderWriter
             {
                 s.SerializeValue(ref position);s.SerializeValue(ref velocity);
                 s.SerializeValue(ref yaw);s.SerializeValue(ref pitch);s.SerializeValue(ref up);
-                s.SerializeValue(ref load);s.SerializeValue(ref flags);
+                s.SerializeValue(ref load);s.SerializeValue(ref flags);s.SerializeValue(ref reading);
             }
         }
         readonly NetworkVariable<Motion> state=new NetworkVariable<Motion>(default,NetworkVariableReadPermission.Everyone,NetworkVariableWritePermission.Owner);
@@ -66,12 +67,14 @@ namespace Alder
         public void Bind(AlderGame session,bool owner)
         {
             game=session; Local=owner;ready=true;
+            if(game.hardware)game.hardware.FitTorch(foley);
             motor.enabled=owner;
             if(owner)waterways=FindObjectsByType<RiverFlow>();
             yaw=transform.eulerAngles.y;
             SetExterior(!owner);
             if(owner)game.Possess(this);
             if(IsSpawned && IsServer && IsOwner)marketOpen.Value=game.DoorOpen;
+            JoinRecords();
             JoinAccess();
             Animate(1/60f);
         }
@@ -126,8 +129,14 @@ namespace Alder
             var target=axes*((fast?RunSpeed:WalkSpeed)*Lerp(1,.60f,wading)+.26f*afloat);
             motion=Vector2.MoveTowards(motion,target,dt*(grounded?17:4));
             Vector3 before=transform.position;
+            // At the two edges of River Road the walk can be .41 m above the wet verge.
+            float edge=Abs(before.x);
+            float rise=edge>=6.8f&&edge<=8.1f&&before.z>=-115&&before.z<=309?.45f:.31f;
+            if(motor.stepOffset!=rise)motor.stepOffset=rise;
             var advection=current*(.075f*wading+.318f*afloat);
-            var hit=motor.Move((transform.forward*motion.y+transform.right*motion.x+Vector3.up*up+advection)*dt);
+            var shift=(transform.forward*motion.y+transform.right*motion.x+Vector3.up*up+advection)*dt;
+            if(game&&game.presence)shift=game.presence.SlidePast(before,shift);
+            var hit=motor.Move(shift);
             if((hit&CollisionFlags.Above)!=0&&up>0)up=0;
             bool touch=(hit&CollisionFlags.Below)!=0;
             if(touch&&!grounded&&up< -3.2f&&WaterDepth<.09f)foley.Cue("land");
@@ -170,7 +179,7 @@ namespace Alder
                 grounded=true;motion=Vector2.zero;up=WaterDepth=0;
             }
             if(IsSpawned&&Local)
-                state.Value=new Motion{position=transform.position,velocity=motion,yaw=yaw,pitch=pitch,load=effort,up=up,
+                state.Value=new Motion{position=transform.position,velocity=motion,yaw=yaw,pitch=pitch,load=effort,up=up,reading=game.PausedForReading,
                     flags=(byte)(8|(grounded?1:0)|(lamp?2:0)|(speaking?4:0)|ImmersionBits(WaterDepth))};
             if(IsSpawned&&OwnerClientId==Unity.Netcode.NetworkManager.ServerClientId)
             {
@@ -212,6 +221,7 @@ namespace Alder
             }
             beam.enabled=lamp&&(!game||!game.Surveying);
             lens.enabled=beam.enabled;
+            if(game&&game.inquiry)AimBeam(dt);
             foley.Tick(effort,motion.magnitude,grounded,body.leftStep,body.rightStep,Local,dt,WaterDepth);
         }
         public void OperateDoor()

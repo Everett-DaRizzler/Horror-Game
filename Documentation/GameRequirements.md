@@ -24,7 +24,7 @@ The desired emotional arc is:
 - The world should have a wet, dark, atmospheric visual identity.
 - Rain and/or fog should persist through the main horror portion of the game.
 - For the current playable valley, the December 16 environment direction calls for darkness, persistent rainfall, fog and wet ground throughout the map, including the starting location. The earlier idea of a sunny opening followed by a storm is reserved for future story development.
-- A day/night cycle is desired, but the exact implementation and duration must be designed and approved during development.
+- For the playable investigation, retain the opening light briefly. Darken the sky and landscape early, then hold at night. Leave rain and fog in place. The flashlight should help indoors and outdoors. Some fixtures and switches should fail. Selected house and street lights flicker.
 - Realistic materials, natural lighting, believable geometry, and restrained environmental detail are important.
 
 ## 3. Horror and pacing
@@ -90,13 +90,13 @@ Mechanics should support vulnerability, exploration, and cooperation rather than
 - Players should have reasons to explore, investigate, and navigate between town and forest locations.
 - Avoid turning the experience into a generic checklist simulator.
 - Objectives should emerge naturally from the situation and should expose players to uncertainty and risk.
-- Exact objectives, progression gates, and location sequence remain to be designed.
+- The December 16 investigation adds linked papers, keys, lights and other clues. Players can search in different orders. The final evidence resolves part of the puzzle while the central mystery stays open.
 
 ## 9. Audio identity
 - Audio is a major contributor to suspense.
 - Prioritize believable environmental ambience, spatial distance, footsteps, surface-specific movement, wind, rain, distant sounds, creature vocalizations, and carefully controlled silence.
 - Runtime audio should support 3D positioning, distance attenuation, environmental reverb, occlusion, and dynamic transitions.
-- Sound should not constantly announce threats or over-explain what is happening.
+- Let the score build suspense and leave room for quiet. Use varied sounds for doors, switches and cars. Sound should not constantly announce threats or over-explain what is happening.
 
 ## 10. Visual and technical quality
 - Aim for grounded, believable realism rather than stylized or exaggerated horror.

@@ -67,11 +67,12 @@ namespace Alder
                 world.OnValueChanged+=WorldChanged;
             }
             ride.OnValueChanged+=RideChanged;
-            if(ride.Value.code!=0) RideChanged(default,ride.Value);
+            if(ride.Value.code!=0) ApplyRide(ride.Value,true);
         }
         void WorldChanged(AccessBits old,AccessBits now) => game.Sync(old,now,false);
         public override void OnNetworkDespawn()
         {
+            records.OnValueChanged-=RecordsChanged;
             world.OnValueChanged-=WorldChanged;
             ride.OnValueChanged-=RideChanged;
             if(game && game.hostBody==this)game.hostBody=null;
@@ -113,14 +114,17 @@ namespace Alder
             if(IsSpawned)ride.Value=value;
             else RideChanged(default,value);
         }
-        void RideChanged(Ride old,Ride now)
+        void RideChanged(Ride old,Ride now)=>ApplyRide(now,false);
+        void ApplyRide(Ride now,bool immediate)
         {
             if(!game)return;
-            var doorAt=Car?Car.transform.position:transform.position;
+            var previousCar=Car;
+            int exitSide=0;
             if(now.code==0)
             {
                 if(!Car)return;
-                float outYaw=Heading+90*Math.Sign(Car.transform.InverseTransformPoint(now.exit).x);
+                exitSide=Math.Sign(Car.transform.InverseTransformPoint(now.exit).x);
+                float outYaw=Heading+90*exitSide;
                 Car=null; Side=0;
                 Place(now.exit,outYaw,4);
             }
@@ -133,8 +137,11 @@ namespace Alder
                 motion=Vector2.zero;up=WaterDepth=grace=buffered=0;
                 grounded=true;SetAim(Heading,9);
             }
-            if(game.hardware)game.hardware.Play(game.hardware.cabin,(Car?Car.transform.position:doorAt)+Vector3.up*.88f);
-            else if(Local)foley.Cue("interact");
+            if(!immediate)
+            {
+                if(game.hardware)game.hardware.Ride(Car?Car:previousCar,Car?Side:exitSide,now.code!=0,Local);
+                else if(Local)foley.Cue("interact");
+            }
             if(Local){game.Transition();game.Follow(this);}
         }
     }

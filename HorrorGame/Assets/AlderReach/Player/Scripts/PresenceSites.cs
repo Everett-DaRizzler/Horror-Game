@@ -1,0 +1,179 @@
+using UnityEngine;
+using static UnityEngine.Mathf;
+using static Alder.Bearing;
+
+namespace Alder
+{
+    public sealed partial class NightPresence
+    {
+        // Author the opportunity and direction of the crossing. A walker still
+        // has to be looking along the route, and a partner can veto the entrance.
+        [System.Serializable]
+        public struct CrossingSite{
+            public string name;
+            public Vector3 vantage,step,leave;
+            public float radius;
+        }
+        public CrossingSite[] crossings;
+        static bool Line(Vector3 eye,Vector3 feet,float high=2.48f)
+            =>StalkerPath.Clear(eye,feet+up*high)||StalkerPath.Clear(eye,feet+up*.92f);
+        bool Watching(ReachPlayer p,Vector3 feet,float degrees,float high){
+            var eye=Eyes(p);var dir=feet+up*(high*.66f)-eye;
+            if(dir.sqrMagnitude<3.61f)return true;
+            if(Vector3.Dot(Sight(p),dir.normalized)<Cos(degrees*Deg2Rad))return false;
+            return Line(eye,feet,high);
+        }
+        bool Exposed(Vector3 point,float minRange){
+            foreach(var p in ReachPlayer.Walkers){
+                if(!Ready(p))continue;
+                if((point-p.transform.position).sqrMagnitude<minRange*minRange)return true;
+                if(Watching(p,point,67,2.67f))return true;
+            }
+            return false;
+        }
+        bool Overlooked(Vector3 point){
+            foreach(var p in ReachPlayer.Walkers){
+                if(!Ready(p))continue;
+                if((point-p.transform.position).sqrMagnitude<16)return false;
+                if(Watching(p,point,76,Height)||Watching(p,point,76,2.74f)||Watching(p,point,76,1.16f))return false;
+            }
+            return true;
+        }
+        bool OpenAir(ReachPlayer p){
+            var eye=Eyes(p);
+            if(!StalkerPath.Clear(eye,eye+up*4.15f))return false;
+            return StalkerPath.Floor(p.transform.position,out var foot)&&(foot-p.transform.position).sqrMagnitude<.53f;
+        }
+
+        bool Perceive(ReachPlayer p,out float range,out bool lit){
+            range=999;lit=false;
+            if(!Ready(p)||p.Sheltered)return false;
+            var target=Eyes(p);
+            var pos=pose.feet+up*Height;
+            var away=target-pos;
+            range=away.magnitude;
+            if(range>alertRange+14)return false;
+            bool casting=p.Lamp&&Vector3.Dot(Sight(p),-away.normalized)>.898f;
+            float hearing=(p.Speaking?14:p.Speed>3.45f?sideHearing:p.Speed>.6f?6.3f:1.9f);
+            float vision=casting?alertRange+14:p.Lamp?alertRange+3:alertRange;
+            bool facing=Abs(DeltaAngle(pose.heading+pose.attention,Aim(away)))<73;
+            if(!(range<hearing||casting||facing&&range<vision))return false;
+            if(!StalkerPath.Clear(pos,target)&&!StalkerPath.Clear(pos,target-up*.51f))return false;
+            lit=casting;
+            return true;
+        }
+        void Listen(){
+            // Quiet environmental sounds can happen independently of the actor.
+            if(clock<quietShot||pose.Visible||clock<quietUntil)return;
+            quietShot=clock+Pick(48,89)*Lerp(1,.39f,Pressure);
+            var p=PickObserver(false);
+            if(!p)return;
+            var a=Eyes(p);
+            var d=Radial(p.Yaw+(roll.Next(2)==0?1:-1)*Pick(82,159));
+            Vector3 where=a+d*Pick(3.8f,9.3f);
+            bool indoor=Physics.Raycast(a,up,3.3f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            if(Physics.Raycast(a,d,out var wall,7,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                where=wall.point-d*.1f;
+            Echo e=indoor?Echo.Glass:roll.Next(3)==0?Echo.Reeds:Echo.Bracken;
+            if(clock>63&&roll.NextDouble()<(.15f+.43f*Pressure))e=indoor?Echo.Glass:Echo.Bough;
+            if(Stage>=2&&roll.Next(4)==0){e=Echo.Exhale;where=a+d*1.51f;}
+            Cue(e,where);quietUntil=clock+5.2f;
+        }
+        ReachPlayer PickObserver(bool outdoors){
+            ReachPlayer result=null;
+            int j=0;
+            foreach(var p in ReachPlayer.Walkers){
+                if(!Ready(p)||p.Sheltered||!p.Grounded||outdoors&&!OpenAir(p))continue;
+                if(roll.Next(++j)==0)result=p;
+            }
+            return result;
+        }
+        bool Authored(ReachPlayer p){
+            if(crossings==null||Stage>1)return false;
+            for(int i=0;i<crossings.Length;i++){
+                var c=crossings[i];int bit=1<<i;
+                var atrium=p.transform.position;
+                if((doors&bit)!=0||(atrium-c.vantage).sqrMagnitude>c.radius*c.radius)continue;
+                var across=(c.step+c.leave)*.5f;
+                if((across-atrium).sqrMagnitude<354||Vector3.Dot(Sight(p),(across-atrium).normalized)<.52f)continue;
+                if(!StalkerPath.Floor(c.step,out var start)||Exposed(start,13))continue;
+                if(!StalkerPath.Floor(c.leave,out var end)||!Line(Eyes(p),across))continue;
+                doors|=bit;Begin(p,start,end,true,false);return true;
+            }
+            return false;
+        }
+        static bool SameSideOfRail(Vector3 observer,Vector3 point){
+            // The bank and the through road overlap in plan. A gap between
+            // trusses gives a line of sight but no route up onto the deck.
+            if(observer.z<85||observer.z>345||Abs(observer.x)>11||observer.y<-.21f)return true;
+            if(point.z<150||point.z>282)return true;
+            return Abs(point.x)<3.92f&&point.y>-.13f&&point.y<.29f;
+        }
+        bool Cast(ReachPlayer p){
+            bool threat=Stage>=2&&clock>=panicAfter&&Appearances>0&&
+                        (Pursuits==0||roll.NextDouble()<(Stage==3?.84:.64));
+            int side=roll.Next(2)==0?-1:1;
+            Vector3 here=p.transform.position,eye=Eyes(p);
+            bool early=Stage==0||Appearances==0;
+            float low=early?peripheralMin:threat?12:18;
+            float high=early?peripheralMax:threat?22:34;
+            // On the open span the nearest cover is often below the roadway.
+            // Enter along the deck outside the view of both walkers instead.
+            if(Abs(here.x)<7.9f&&here.z>163&&here.z<274&&here.y>-.16f){
+                for(int j=0;j<2;j++){
+                    float z=(j==0?side:-side);
+                    float x=Pick(-3.25f,3.25f);
+                    var a=new Vector3(x,0,here.z+z*Pick(low,high));
+                    var b=new Vector3(-x*.79f,0,a.z-z*(threat?5.7f:9.2f));
+                    if(!StalkerPath.Floor(a,out a)||!StalkerPath.Floor(b,out b)||Exposed(a,low-.1f))continue;
+                    if(!StalkerPath.Clear(a+up,b+up))continue;
+                    Begin(p,a,b,false,threat);return true;
+                }
+                return false;
+            }
+            // Pairs of probes straddle the frustum. Never put a new body in
+            // either person's view. The second point is where it may be glimpsed.
+            for(int test=0;test<12;test++){
+                float bearing=p.Yaw+(test%2==0?side:-side)*Pick(27,55);
+                float radius=Pick(low,high);
+                var near=here+Radial(bearing)*radius;
+                // Include road-aligned appearances when the player faces a long street.
+                if(test>=8){
+                    bearing=p.Yaw+(test%2==0?side:-side)*Pick(0,14);
+                    near=here+Radial(bearing)*radius;
+                }
+                if(!StalkerPath.Floor(near,out near)||!SameSideOfRail(here,near)||!Line(eye,near))continue;
+                var away=Horizontal(near-here).normalized;
+                Vector3 normal=Vector3.Cross(up,away)*(test%2==0?side:-side);
+                if(StalkerPath.TreeCover(eye,near,5,out var behind)&&SameSideOfRail(here,behind)&&!Exposed(behind,threat?9:14)){
+                    Begin(p,behind,near,false,threat);return true;
+                }
+                for(int delta=0;delta<4;delta++){
+                    Vector3 approach=near+normal*(delta==0?2.35f:delta==1?5.2f:delta==2?8.2f:14.8f);
+                    if(!StalkerPath.Floor(approach,out var start)||!SameSideOfRail(here,start)||Exposed(start,threat?9:14))continue;
+                    if(!StalkerPath.Clear(start+up*.94f,near+up*.94f))continue;
+                    Begin(p,start,near,false,threat);return true;
+                }
+            }
+            return false;
+        }
+        void Begin(ReachPlayer p,Vector3 start,Vector3 edge,bool fixedEvent,bool aggressive){
+            focus=p;committed=aggressive;crossing=fixedEvent;seen=false;
+            pose.serial=++Appearances;pose.variant=(byte)(Appearances>1?roll.Next(2):0);
+            pose.heading=Aim(edge-start);pose.feet=start;pose.bend=fixedEvent?.18f:Pick(.38f,.74f);
+            pose.attention=pose.pace=pose.distance=pose.lean=0;
+            goal=edge;
+            stale=clock;obscure=beaten=peep=0;
+            arrival=Pick(1.42f,3.48f);beforeContact=clock+1.22f;
+            Enter(Cross);
+        }
+        void Select(){
+            Listen();
+            if(clock<quietUntil||clock<due)return;
+            due=clock+.84f;
+            var p=PickObserver(true);if(!p)return;
+            if(clock>=firstShape*60*.58f&&clock>=waitFor-9&&Authored(p))return;
+            if(clock>=waitFor&&!Cast(p))due=clock+Pick(1.6f,2.8f);
+        }
+    }
+}

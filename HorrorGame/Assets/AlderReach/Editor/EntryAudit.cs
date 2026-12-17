@@ -44,10 +44,11 @@ namespace Alder
             var fx=game.GetComponent<EntryAudio>();
             if(!fx||!fx.woodOpen||!fx.woodShut||!fx.steelOpen||!fx.steelShut||!fx.locked||!fx.snap||!fx.cabin)
                 throw new InvalidOperationException("Missing hardware sounds.");
+            int takes=fx.sounds!=null && fx.sounds.Length>0?HardwareBuilder.Check(fx):7;
             var report=$"Access • {homes.Length} homes ({homes.Count(h=>h.First().locked)} locked), "+
                 $"{doors.Count(p=>p.label.EndsWith(" shed"))} sheds, {doors.Count(p=>!p.locked)} swinging leaves, "+
                 $"{doors.Count(p=>p.locked)} locks, {cars.Length} cars ({cars.Count(p=>p.locked)} locked), "+
-                $"{items.Count(p=>p.kind==AccessPoint.Kind.Lamp)} switches, 7 clips. Market hinge and desk map present.";
+                $"{items.Count(p=>p.kind==AccessPoint.Kind.Lamp)} switches, {takes} clips. Market hinge and desk map present.";
             Builder.Status(report);Debug.Log(report);
         }
     }

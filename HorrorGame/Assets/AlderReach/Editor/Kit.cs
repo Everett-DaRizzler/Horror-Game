@@ -16,11 +16,13 @@ namespace Alder
         public static Transform parent;
         public static Matrix4x4 local = Matrix4x4.identity;
         static int part, num;
+        static long texturePixels;
         static string dest;
         static void Next()
         {
             path = dest + "/Mesh bank " + (++part).ToString("00") + ".asset";
             num = 0;
+            texturePixels = 0;
             var obj = ScriptableObject.CreateInstance<AlderBank>();
             obj.name = "Mesh bank";
             AssetDatabase.CreateAsset(obj, path);
@@ -63,6 +65,17 @@ namespace Alder
                 if (num + mesh.vertexCount > 176000 && num > 0)
                     Next();
                 num += mesh.vertexCount;
+            }
+
+            // The furniture palette writes many mipmapped RGBA textures before
+            // the next mesh. Bound those banks independently of vertex counts.
+            if (o is Texture2D texture && texture.format == TextureFormat.RGBA32)
+            {
+                const long maxPixels = 12L * 1024 * 1024; // 64 MiB with a full mip chain
+                long pixels = (long)texture.width * texture.height;
+                if (texturePixels > 0 && texturePixels + pixels > maxPixels)
+                    Next();
+                texturePixels += pixels;
             }
 
             AssetDatabase.AddObjectToAsset(o, path);

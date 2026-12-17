@@ -16,8 +16,11 @@ namespace Alder
         public Transform marketDoor;
         public AccessPoint[] access=Array.Empty<AccessPoint>();
         internal ReachPlayer hostBody;
+        public NightShift inquiry {get;private set;}
+        public bool PausedForReading=>menu||MapVisible||(inquiry&&inquiry.HoldingPage);
         public BoxCollider rangerMap;
         internal EntryAudio hardware;
+        internal NightPresence presence;
         float transition;
         public void Transition() => transition=.24f;
         internal void Sync(ReachPlayer.AccessBits before, ReachPlayer.AccessBits after, bool instant)
@@ -34,10 +37,7 @@ namespace Alder
         {
             if(!Local)return;
             if(!hardware){Local.foley.Cue(locked?"locked":"interact");return;}
-            if(locked)hardware.Play(hardware.locked,point.Centre);
-            else if(point.kind==AccessPoint.Kind.Lamp) hardware.Play(hardware.snap,point.Centre,.54f);
-            else if(point.On)hardware.Play(point.finish==1?hardware.steelOpen:hardware.woodOpen,point.Centre);
-            else point.closingSound=hardware;
+            hardware.Interact(point,locked);
         }
         public Vector3 arrival=new Vector3(-5.25f,.18f,-3.4f);
         public ReachPlayer Local { get; private set; }
@@ -63,6 +63,8 @@ namespace Alder
         void Awake()
         {
             hardware=GetComponent<EntryAudio>();
+            inquiry=GetComponent<NightShift>();
+            presence=GetComponent<NightPresence>();
             view=GetComponent<Camera>();weather=GetComponent<AlderWeather>();
             survey=GetComponent<AlderSurvey>();survey.enabled=false;
             oldLock=Cursor.lockState;oldVisible=Cursor.visible;
@@ -73,6 +75,7 @@ namespace Alder
         void Start(){Solo();Capture(true);}
         void Solo()
         {
+            if(inquiry)inquiry.ResetRound();
             Sync(default,default,true);
             var actor=Instantiate(player,arrival,Quaternion.Euler(0,10.8f,0));
             actor.name="Walker   /   solo";
@@ -95,12 +98,14 @@ namespace Alder
         {
             if(open==DoorOpen)return;
             DoorOpen=open;
-            if(Local&&Vector3.Distance(Local.transform.position,marketDoor.position)<6)Local.foley.Cue("interact");
+            if(Local&&hardware)hardware.Market(marketDoor,open);
+            else if(Local&&Vector3.Distance(Local.transform.position,marketDoor.position)<6)Local.foley.Cue("interact");
         }
         public void ShowMap(bool show)
         {
             if(MapVisible==show)return;
             MapVisible=show;
+            if(show&&inquiry)inquiry.OpenMap();
             if(Local)Local.foley.Cue("map");
         }
         void Capture(bool active)
@@ -129,7 +134,7 @@ namespace Alder
             session=go.AddComponent<NetworkManager>();
             session.NetworkConfig=new NetworkConfig{
                 PlayerPrefab=player.gameObject,NetworkTransport=transport,TickRate=30,
-                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=7};
+                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=9};
             transport.SetConnectionData(host?"127.0.0.1":ip,Port,host?(loopbackOnly?"127.0.0.1":"0.0.0.0"):null);
             go.SetActive(true);
             guest=null;
@@ -137,6 +142,7 @@ namespace Alder
             session.OnClientDisconnectCallback+=Disconnected;
             if(Local){Local.voice.StopTalking();Local.gameObject.SetActive(false);Destroy(Local.gameObject);Local=null;}
             Application.runInBackground=true;connecting=true;since=Time.realtimeSinceStartup;
+            if(inquiry)inquiry.ResetRound();
             Sync(default,default,true);SetDoor(true);weather.Apply(0);weather.torch.enabled=false;
             bool ok=false;
             try{ok=host?session.StartHost():session.StartClient();}
@@ -174,7 +180,7 @@ namespace Alder
             if(session||!Local)return;
             if(enabled)
             {
-                ShowMap(false);menu=false;Capture(false);
+                ShowMap(false);if(inquiry)inquiry.Dismiss();menu=false;Capture(false);
                 Local.voice.StopTalking();Local.Equip(Local.Lamp,false);
                 Local.gameObject.SetActive(false);survey.enabled=true;survey.Go(0);
             }
@@ -185,13 +191,13 @@ namespace Alder
         }
         // The project uses the Input System exclusively. Runtime IMGUI has no input
         // events in that mode, so Update and the renderer share these panel coordinates.
-        const float PanelWidth=552,PanelHeight=392;
+        const float PanelWidth=552,PanelHeight=412;
         static readonly Rect HostButton=new Rect(28,114,144,42);
         static readonly Rect AddressBox=new Rect(184,114,208,42);
         static readonly Rect JoinButton=new Rect(404,114,120,42);
         static readonly Rect LeaveButton=new Rect(28,114,496,42);
         static readonly Rect MicButton=new Rect(28,169,496,52);
-        static readonly Rect ResumeButton=new Rect(28,325,496,43);
+        static readonly Rect ResumeButton=new Rect(28,344,496,43);
         bool editing,selected;
         int caret;
         Vector2 pointer;
@@ -330,12 +336,20 @@ namespace Alder
             if(connecting&&Time.realtimeSinceStartup-since>12){Leave("Host timed out.");return;}
             if(marketDoor)
             {
+                bool moving=angle!=0;
                 angle=Mathf.MoveTowards(angle,DoorOpen?-88:0,117*dt);
                 marketDoor.localRotation=Quaternion.Euler(0,angle,0);
+                if(moving&&angle==0&&!DoorOpen&&Local&&hardware)hardware.MarketShut(marketDoor);
             }
             var k=Keyboard.current;var m=Mouse.current;
             if(k!=null&&k.f8Key.wasPressedThisFrame&&!session){Survey(!Surveying);return;}
             if(Surveying)return;
+            if(inquiry&&!menu&&inquiry.Handle(k,Application.isFocused)){
+                wasOn=false;prompt=null;
+                bool talking=Application.isFocused&&m!=null&&m.rightButton.isPressed&&!inquiry.IsFinale;
+                Local.Equip(Local.Lamp,talking);Local.voice.SetTalk(MicAllowed,Local.Speaking);
+                Local.Drive(Vector2.zero,false,false,dt);return;
+            }
             bool consumed=menu;
             if(Application.isFocused&&k!=null&&(k.f2Key.wasPressedThisFrame||k.escapeKey.wasPressedThisFrame))
             {
@@ -372,7 +386,12 @@ namespace Alder
                 if(use)Local.Use(car,Local.Side);
                 return "Exit  ·  "+car.label;
             }
-            if(!Physics.Raycast(transform.position,transform.forward,out var hit,2.55f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))return null;
+            bool solid=Physics.Raycast(transform.position,transform.forward,out var hit,2.55f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            if(inquiry&&inquiry.Focus(new Ray(transform.position,transform.forward),solid?hit.distance:2.55f,out var id)){
+                if(use)inquiry.Open(id);
+                return inquiry.Describe(id);
+            }
+            if(!solid)return null;
             if(hit.collider.TryGetComponent<AccessPoint>(out var target))
             {
                 int side=1;
@@ -500,6 +519,7 @@ namespace Alder
                 Fill(new Rect(28,232,496,1),Edge);
                 Binding(28,248,"WASD","Walk");Binding(198,248,"Shift","Sprint");Binding(368,248,"Space","Jump");
                 Binding(28,280,"F","Flashlight");Binding(198,280,"M","Map");Binding(368,280,"E","Interact");
+                if(inquiry)GUI.Label(new Rect(29,311,493,25),"J   /   Filed papers          M then Tab   /   Street directory",small);
                 if(connecting)GUI.Label(ResumeButton,"Waiting for the host…",small);
                 else CommandBox(ResumeButton,"Resume","ESC",true);
             }
@@ -510,6 +530,7 @@ namespace Alder
             if(Surveying||Event.current.type!=EventType.Repaint)return;
             Styles();float w=Screen.width,h=Screen.height;
             Color dark=new Color(.027f,.051f,.048f,.96f);
+            if(inquiry&&!menu&&inquiry.Draw(w,h))return;
             if(MapVisible&&chart)
             {
                 Fill(new Rect(0,0,w,h),new Color(.015f,.018f,.016f,.8f));
@@ -518,7 +539,7 @@ namespace Alder
                 float x=Mathf.Min(w*.923f,h*.887f*aspect),y=x/aspect;
                 var r=new Rect(.5f*(w-x),.5f*(h-y),x,y);
                 GUI.DrawTexture(r,chart,ScaleMode.StretchToFill);
-                GUI.Label(new Rect(r.x,r.yMax+1,x,25),"M   /   Fold map",caption);return;
+                GUI.Label(new Rect(r.x,r.yMax+1,x,25),inquiry?"M   /   Fold map          TAB   /   Street directory":"M   /   Fold map",caption);return;
             }
             if(menu){DrawMenu(w,h);return;}
             if(!Local)return;

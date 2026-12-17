@@ -1,10 +1,19 @@
 # Implementation Status
 
-Last updated on December 16, 2026.
+Last updated on December 17, 2026.
 
 ## Current milestone
 
 The Alder Reach environment is available in Unity. See [Alder Reach](AlderReach.md) for the scene, controls, asset layout, build tools, and limitations. The equipped scene starts in first person. See [the player handoff](Player.md) for controls, LAN setup and test boundaries. The creative requirements remain in [Game Requirements](../GameRequirements.md).
+
+## Leave a Light
+
+The [night investigation](Night.md) adds two linked routes, a shared journal, street directory, optional reports, two outcomes, unreliable circuits, new audio, an adaptive score and escalating creature encounters. [Interior fittings](Interiors.md) covers the photographic review. [Play checks](NightChecks.md) records the QA coverage and remaining limitations. These checks supersede the earlier asset and lock counts below.
+
+- [x] Surveyed all 41 homes, 16 sheds and seven civic or industrial sites. Compared 399 before and after camera pairs and 17 photographic boards.
+- [x] Verified both story outcomes from every unfinished projected state. Finished four controller routes and three visits to all 23 evidence sites.
+- [x] Checked the early fade, light faults, original score, new hardware effects and two rigged creature variants. Tested shared progression and encounters on localhost with two separately rendered editors.
+- [x] Replaced the missing development startup scene. Reopened and verified the equipped scene after archiving temporary tools and scene drafts.
 
 ## Furnished valley update
 
@@ -46,7 +55,5 @@ All 14 project roles reviewed the reference sheet against an intermediate Unity 
 
 - [ ] Continue checking off-road access, stairs, doorways, steep banks and movement along the edges of the graded routes.
 - [ ] Verify performance and memory against agreed hardware targets, including a standalone player.
-- [ ] Decide the shipping scene list. The pre-existing project settings reference a missing OutdoorsScene. The separate environment is opened directly in the editor.
+- [ ] Decide the shipping scene list. The development build list now opens the equipped valley and passed startup verification.
 - [ ] Test a real LAN connection and live microphone playback. Review production character detail, performance, audio, story progression and weather transitions.
-
-

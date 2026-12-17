@@ -12,6 +12,8 @@ namespace Alder
         public string label;
         public int index,finish;
         public bool locked, startsOn;
+        [Tooltip("The rocker still moves but the fixture has no power.")]
+        public bool fault;
         public float swing=-92, width=1, seatHeight;
         public Transform toggle;
         internal EntryAudio closingSound;
@@ -25,6 +27,7 @@ namespace Alder
         public string Hint(int side)
         {
             if (locked) return label+"   ·   Locked";
+            if (kind == Kind.Lamp && fault && Changed) return "Test switch  ·  "+label+"  ·  No power";
             if (kind == Kind.Lamp) return (On?"Switch off  ·  ":"Switch on  ·  ")+label;
             if (kind == Kind.Car) return (side<0?"Take driver's seat  ·  ":"Take passenger seat  ·  ")+label;
             return (On?"Close  ·  ":"Open  ·  ")+label;
@@ -37,7 +40,7 @@ namespace Alder
             if(immediate || On) closingSound=null;
             if (kind == Kind.Lamp)
             {
-                fixture.enabled=On;
+                fixture.enabled=On&&!fault;
                 if (toggle) toggle.localRotation=Quaternion.Euler(On?24:-24,0,0);
             }
             if (kind == Kind.Door && immediate)
@@ -62,7 +65,7 @@ namespace Alder
             {
                 enabled=false;
                 if(!On && closingSound)
-                    closingSound.Play(finish==1?closingSound.steelShut:closingSound.woodShut,Centre);
+                    closingSound.Shut(this);
                 closingSound=null;
             }
         }
