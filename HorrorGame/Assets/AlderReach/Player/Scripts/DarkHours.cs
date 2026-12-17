@@ -34,6 +34,7 @@ namespace Alder
         public int Flickering{get;private set;}
         public int StreetDips{get;private set;}
         NightShift story;
+        AlderGame session;
         AlderWeather weather;
         Camera view;
         MaterialPropertyBlock property;
@@ -49,6 +50,7 @@ namespace Alder
             view=GetComponent<Camera>();
             if(!view.enabled)return;
             story=GetComponent<NightShift>();
+            session=GetComponent<AlderGame>();
             weather=GetComponent<AlderWeather>();
             if(!weather.storm||!weather.sky)return;
             // Volume.profile creates independent component instances for this play session.
@@ -67,16 +69,22 @@ namespace Alder
             live=true;
         }
 
+        float roomEV;
         void Sunset(float t)
         {
             Darkness=SmoothStep(0,1,InverseLerp(dusk,Max(dusk+1,night),t));
-            weather.sun.intensity=weather.stormLux*Pow(sunLux/weather.stormLux,Darkness);
+            // Raise the exterior floor just under half a stop. Keep dark
+            // rooms dark without dimming the focused beam or lit fixtures.
+            weather.sun.intensity=weather.stormLux*Pow(1.34f*sunLux/weather.stormLux,Darkness);
+            var player=session?session.Local:null;
+            bool inside=player&&!player.Seated&&player.InHouse;
+            roomEV=MoveTowards(roomEV,inside?(player.Lamp?.16f:.48f):0f,Time.deltaTime*1.22f);
+            exposure.fixedExposure.value=baseEV+(exposureDrop-.16f)*Darkness+roomEV;
             int stage=RoundToInt(Darkness*72);
             if(stage==skyStep)return;
             skyStep=stage;
             float a=stage/72f;
-            sky.desiredLuxValue.value=baseSky*Pow(skyLux/baseSky,a);
-            exposure.fixedExposure.value=baseEV+exposureDrop*a;
+            sky.desiredLuxValue.value=baseSky*Pow(1.38f*skyLux/baseSky,a);
             fog.meanFreePath.value=Lerp(baseFog,baseFog*.886f,a);
             (RenderPipelineManager.currentPipeline as HDRenderPipeline)?.RequestSkyEnvironmentUpdate();
         }

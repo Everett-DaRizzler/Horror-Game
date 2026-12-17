@@ -113,16 +113,15 @@ namespace Alder
         }
 
         Layer rain, wind, patter;
-        readonly AudioSource[] foot = new AudioSource[4];
+        readonly AudioSource[] foot = new AudioSource[AlderGame.PlayerLimit];
         readonly AudioSource[] leak = new AudioSource[2];
         int nextFoot, nextLeak, lastWade = -1, lastDrip = -1;
-        float probeTimer, partnerTimer, targetCover, targetRoom, ceiling, dropTimer, duck = 1;
+        float probeTimer, targetCover, targetRoom, ceiling, dropTimer, duck = 1;
         bool doubled;
         // Hot reload drops the managed Layer objects, so rebuild their voices too.
         [NonSerialized] bool prepared;
         Transform voices;
         Vector3 previousEye;
-        ReachPlayer partner;
         uint noise = 721933;
         float Dice()
         {
@@ -180,7 +179,7 @@ namespace Alder
                 prepared = true;
             }
             foreach (var c in courses) if (c.flow) c.flow.FootSplash += FootSplash;
-            probeTimer = partnerTimer = 0;
+            probeTimer = 0;
             dropTimer = Between(2.1f,5.6f);
             previousEye = Vector3.one * 1e5f;
         }
@@ -376,13 +375,8 @@ namespace Alder
                 if (moved) { Shelter=targetCover; Enclosure=targetRoom; }
             }
             var me = game ? game.Local : null;
-            if (!me || !me.IsSpawned) partner = null;
-            else if (!partner && (partnerTimer-=dt)<=0)
-            {
-                partnerTimer=1.2f;
-                foreach (var player in FindObjectsByType<ReachPlayer>()) if (player!=me) { partner=player; break; }
-            }
-            bool speaking = (me && me.Speaking) || (partner && partner.Speaking);
+            // Any audible teammate can lower the rain, including nearby speech.
+            bool speaking = me && (me.Speaking || (me.voice && me.voice.PartnerLevel > .01f));
             float target = speaking ? .56f : me && me.Speed > .15f ? .91f : 1;
             duck = Lerp(duck,target,1-Exp(-dt*(target<duck ? 14 : 3)));
             float follow = 1-Exp(-dt*7.4f);
@@ -412,4 +406,3 @@ namespace Alder
         }
     }
 }
-

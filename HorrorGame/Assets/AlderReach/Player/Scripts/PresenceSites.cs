@@ -47,7 +47,7 @@ namespace Alder
 
         bool Perceive(ReachPlayer p,out float range,out bool lit){
             range=999;lit=false;
-            if(!Ready(p)||p.Sheltered)return false;
+            if(!CanHunt(p))return false;
             var target=Eyes(p);
             var pos=pose.feet+up*Height;
             var away=target-pos;
@@ -57,7 +57,14 @@ namespace Alder
             float hearing=(p.Speaking?14:p.Speed>3.45f?sideHearing:p.Speed>.6f?6.3f:1.9f);
             float vision=casting?alertRange+14:p.Lamp?alertRange+3:alertRange;
             bool facing=Abs(DeltaAngle(pose.heading+pose.attention,Aim(away)))<73;
-            if(!(range<hearing||casting||facing&&range<vision))return false;
+            // The reed-eared one is nearly blind. Sprinting, a radio or
+            // rattling a latch can draw it from much farther than a quiet walk.
+            if(pose.variant==3){
+                float audible=p.Speaking?36:p.Speed>3.45f?29:p.Speed>.5f?13:4.8f;
+                bool latch=clock<rattleUntil&&range<21&&(target-rattle).sqrMagnitude<22;
+                if(!latch&&range>=audible&&!(casting&&range<10))return false;
+            }else if(!(range<hearing||casting||facing&&range<vision))return false;
+            if(Stage==3&&p.Seated&&range<6)return true;
             if(!StalkerPath.Clear(pos,target)&&!StalkerPath.Clear(pos,target-up*.51f))return false;
             lit=casting;
             return true;
@@ -83,7 +90,9 @@ namespace Alder
             ReachPlayer result=null;
             int j=0;
             foreach(var p in ReachPlayer.Walkers){
-                if(!Ready(p)||p.Sheltered||!p.Grounded||outdoors&&!OpenAir(p))continue;
+                if(!Ready(p)||p.Protected||!p.Grounded)continue;
+                if(p.Seated||p.InHouse){if(Stage<3)continue;}
+                else if(outdoors&&!OpenAir(p))continue;
                 if(roll.Next(++j)==0)result=p;
             }
             return result;
@@ -157,9 +166,28 @@ namespace Alder
             }
             return false;
         }
+        // Each group of four sightings visits every shape once. The first
+        // solitary crossing remains the runner. No repeats at bag boundaries.
+        readonly byte[] order={0,1,2,3};
+        int choice,lastChoice;
+        byte DrawShape(){
+            if(choice==0){
+                for(int i=0;i<order.Length;i++)order[i]=(byte)i;
+                int first=lastChoice<0?1:0;
+                for(int i=3;i>first;i--){
+                    int j=roll.Next(first,i+1);
+                    (order[i],order[j])=(order[j],order[i]);
+                }
+                if(order[0]==lastChoice)(order[0],order[1])=(order[1],order[0]);
+            }
+            byte next=order[choice];
+            choice=(choice+1)%order.Length;lastChoice=next;
+            return next;
+        }
         void Begin(ReachPlayer p,Vector3 start,Vector3 edge,bool fixedEvent,bool aggressive){
             focus=p;committed=aggressive;crossing=fixedEvent;seen=false;
-            pose.serial=++Appearances;pose.variant=(byte)(Appearances>1?roll.Next(2):0);
+            ResetRoute();pose.frozen=false;pose.confined=false;strikePaid=false;
+            pose.serial=++Appearances;pose.variant=DrawShape();
             pose.heading=Aim(edge-start);pose.feet=start;pose.bend=fixedEvent?.18f:Pick(.38f,.74f);
             pose.attention=pose.pace=pose.distance=pose.lean=0;
             goal=edge;
@@ -172,6 +200,10 @@ namespace Alder
             if(clock<quietUntil||clock<due)return;
             due=clock+.84f;
             var p=PickObserver(true);if(!p)return;
+            if(p.Seated||p.InHouse){
+                if(Stage>=3&&clock>=waitFor&&clock>=panicAfter&&!AtShelter(p))due=clock+2;
+                return;
+            }
             if(clock>=firstShape*60*.58f&&clock>=waitFor-9&&Authored(p))return;
             if(clock>=waitFor&&!Cast(p))due=clock+Pick(1.6f,2.8f);
         }

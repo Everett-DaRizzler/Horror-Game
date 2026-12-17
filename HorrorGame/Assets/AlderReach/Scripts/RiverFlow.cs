@@ -63,10 +63,10 @@ namespace Alder
         readonly Patch[] cache = { new Patch(), new Patch(), new Patch(), new Patch() };
         readonly Collider[] contacts = new Collider[96];
         readonly int[] sprayLips = new int[96];
-        readonly Transform[] actors = new Transform[2];
-        readonly Vector3[] lastFoot = new Vector3[2];
-        readonly float[] cadence = new float[2];
-        readonly bool[] wet = new bool[2];
+        readonly Transform[] actors = new Transform[AlderGame.PlayerLimit];
+        readonly Vector3[] lastFoot = new Vector3[AlderGame.PlayerLimit];
+        readonly float[] cadence = new float[AlderGame.PlayerLimit];
+        readonly bool[] wet = new bool[AlderGame.PlayerLimit];
         int cursor, lips, stamp;
         float wakeClock, nextCheck, mistClock, rainClock, playerCheck, margin;
         uint seed = 1492279;
@@ -365,10 +365,17 @@ namespace Alder
             if (playerCheck <= 0)
             {
                 playerCheck = 2.3f;
-                var players = FindObjectsByType<ReachPlayer>();
+                var players = ReachPlayer.Walkers;
+                var world = observer ? observer.GetComponent<AlderGame>() : null;
+                int next = 0;
                 for (int i = 0; i < actors.Length; i++)
                 {
-                    var actor = i < players.Length ? players[i].transform : null;
+                    Transform actor = null;
+                    while (next < players.Count && !actor)
+                    {
+                        var walker = players[next++];
+                        if (walker && (!world || walker.InWorld(world))) actor = walker.transform;
+                    }
                     if (actors[i] == actor) continue;
                     actors[i] = actor;
                     if (actor) lastFoot[i] = transform.InverseTransformPoint(actor.position);

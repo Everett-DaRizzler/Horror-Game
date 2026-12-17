@@ -109,6 +109,23 @@ namespace Alder
         /// waterDepth is the surface height in metres above the controller base.
         /// Read contact pulses immediately after this call, once per simulated frame.
         /// </summary>
+        internal void Slump(float t)
+        {
+            if(!hips)return;
+            if(!seated){
+                hips.localPosition+=new Vector3(0,-.50f,-.07f)*t;
+                for(int i=0;i<2;i++){
+                    var leg=i==0?left:right;
+                    var foot=Local(leg.ankle);
+                    foot.y+=.50f*t;foot.z+=.07f*t;
+                    Solve(leg.thigh,leg.shin,leg.ankle,foot,
+                        new Vector3(leg.sign*.31f,.16f,.48f),Quaternion.Inverse(rig.rotation)*leg.ankle.rotation);
+                }
+            }
+            spine.localRotation*=Quaternion.Euler(27*t,0,-9*t);
+            chest.localRotation*=Quaternion.Euler(18*t,0,-11*t);
+            head.localRotation*=Quaternion.Euler(21*t,-8*t,5*t);
+        }
         public void Pose(Vector2 localVelocity, bool grounded, float verticalVelocity, float pitch,
             float radioT, float exertion, bool firstPerson, float dt, float waterDepth = 0f)
         {
@@ -549,4 +566,3 @@ namespace Alder
         }
     }
 }
-

@@ -6,7 +6,7 @@ namespace Alder
 {
     /// <summary>Visual pose only. The shared encounter controller supplies the root and clocks.</summary>
     [DisallowMultipleComponent]
-    public sealed class Apparition : MonoBehaviour
+    public sealed partial class Apparition : MonoBehaviour
     {
         public Transform pelvis, lumbar, chest, neck, throat, head, jaw;
         [Serializable]
@@ -15,7 +15,7 @@ namespace Alder
             public Transform thigh, shin, ankle, toe, arm, elbow, hand;
             public Transform[] fingers = new Transform[15];
             [NonSerialized] internal Vector3 target, normal;
-            [NonSerialized] internal float pitch, roll, yaw, ground;
+            [NonSerialized] internal float pitch, roll, yaw, ground, wristFloor;
         }
         public Side left = new Side(), right = new Side();
         public int variant;
@@ -40,6 +40,15 @@ namespace Alder
         public void Pose(float seconds, float distance, float speed, float turn, float look, float crouch, float lunge)
         {
             Vector3 root = transform.position;
+            // The frozen silhouette keeps its exact gait, fingers, head and ground contacts.
+            if (frozen && started)
+            {
+                previousRoot = root;
+                previousTime = seconds;
+                previousDistance = distance;
+                return;
+            }
+            windowPosed = false;
             Vector3 delta = transform.InverseTransformDirection(root - previousRoot);
             float dt = seconds - previousTime;
             float advance = distance - previousDistance;
@@ -54,6 +63,10 @@ namespace Alder
             look = Clamp(look,-140,140);
             turn = Clamp(turn/193,-1,1);
             float low = Clamp01(crouch);
+            // Draw the neck in and stoop through lintels instead of scaling the anatomy.
+            tuck = cut ? (confined ? 1 : 0) : MoveTowards(tuck,confined ? 1 : 0,dt*5.5f);
+            if (variant != 2) low = Max(low,(variant==3 ? .917f : .765f)*tuck);
+            else low *= 1-.93f*tuck; // Raise the stalking head over a doorstep.
             float reach = Clamp01(lunge);
             motion = Lerp(motion,Ease(speed/.43f),response);
             gait = Lerp(gait,Ease((speed-1.7f)/3.6f),response);
@@ -66,6 +79,7 @@ namespace Alder
                 backing = Lerp(backing,delta.z < 0 ? 1 : 0,response);
             }
             float stride = Lerp(1.56f,3.36f,gait)*(1-.32f*low);
+            if (variant == 2) stride = Lerp(1.33f,2.59f,gait)*(1-.22f*low);
             float swivel = Ease(Abs(pivot)*1.9f)*(1-motion);
             float cycle = cut ? distance/stride : FootPhase+Abs(advance)/stride+dt*1.32f*swivel;
             FootPhase = Repeat(cycle,1);
@@ -77,6 +91,11 @@ namespace Alder
             float breathe = Sin(t*1.87f+.28f*Sin(t*.8f));
             float listen = Ease((Sin(t*.83f+.5f*Sin(t*1.04f))-.39f)*3.06f)*(1-motion);
             float load = (.5f+.5f*Cos(2*f-Lerp(.95f,1.51f,gait)))*motion;
+            if (variant == 2)
+            {
+                Crawl(t,low,reach,stride,look,response,breathe,swing);
+                return;
+            }
             float lower = Max(low,.63f*reach);
             Vector3 hips = P(-.047f*support+.014f*Sin(t*.91f)*(1-motion),
                 1.402f-.515f*lower-.046f*gait-load*(.038f+.063f*gait)+.009f*breathe-.03f*listen,
@@ -104,6 +123,8 @@ namespace Alder
             float crane = Max(Ease(low*1.68f),reach);
             float extend = 1-crane;
             float tilt = mirror*(5+14*listen+2*Sin(t*1.153f));
+            if (variant == 1) tilt = 19*(1-motion) - 15*Sin(2*f)*motion;
+            if (variant == 3) tilt = -7 + 16*Sin(t*1.07f)*(1-motion);
             Rotate(neck,22+54*crane+extend*(14*gait+11*listen),attention*.29f+twist*.37f,bank+tilt*.4f);
             throat.localPosition = P(0,.166f+extend*(.049f+.007f*breathe),.019f);
             Rotate(throat,14+57*crane+extend*(15*gait+17*listen),attention*.64f,tilt*.54f);
@@ -114,13 +135,15 @@ namespace Alder
             float beat = Repeat(t+1.32f,8.71f);
             Arm(left,-1,t,swing,low,reach,breathe,listen,beat,mirror < 0);
             Arm(right,1,t,swing,low,reach,breathe,listen,beat,mirror > 0);
+            if (variant == 1 || variant == 3)
+                Gesture(t,look,low,reach,listen,swing);
         }
 
         void Rotate(Transform bone, float x, float y, float z) =>
             bone.rotation = transform.rotation * Quaternion.Euler(x,y,z);
 
         void Foot(Side leg, float sign, float phase, float low, float reach, float stride,
-            float swivel, float response)
+            float swivel, float response, float hind=0)
         {
             float stance = Lerp(.606f,.314f,gait);
             float swing = Clamp01((phase-stance)/(1-stance));
@@ -136,6 +159,7 @@ namespace Alder
             Vector3 ankle = Quaternion.Euler(0,direction,0)*P(0,0,z);
             ankle.z *= 1-2*backing;
             ankle.x += kick;
+            ankle.z += hind;
             ankle.z += sign*(.047f*(1-motion)+.193f*reach+.073f*low)+pivot*swivel*sign*.084f*Sin(Tau*phase);
             ankle.y = Sole+lift+.065f*swivel*sweep*sweep + Max(Sin(leg.pitch*Deg2Rad)*.212f,-Sin(leg.pitch*Deg2Rad)*.079f);
             leg.yaw = sign*(6+7*low)+direction*.46f+pivot*(9+swivel*12*Cos(Tau*phase));
@@ -201,7 +225,7 @@ namespace Alder
             // Fold the wrist forward when the dropped shoulder would otherwise
             // drive the trailing fingertips through the ground during a low turn.
             float clearance = transform.InverseTransformPoint(a.hand.position).y;
-            float fold = Ease((.485f-clearance)/.187f);
+            float fold = Ease((.485f+.046f*tuck-clearance)/.187f);
             Rotate(a.hand,Lerp(wrist,-84,lift)-42*fold,sign*(-9-13*reach),sign*(-5+idle*4+8*gait));
             for (int j=0;j<5;j++)
             {

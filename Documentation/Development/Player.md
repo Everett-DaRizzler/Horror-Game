@@ -11,7 +11,8 @@ Open the repository’s `HorrorGame` folder in Unity 6000.7.0f1. Choose **Alder 
 | Hold either Shift key with a movement key | Run for as long as the key is held on land. Release to walk. |
 | Space | Jump |
 | F | Switch the right-hand flashlight on or off. It has no battery limit. |
-| Hold right mouse | Lift the radio from the left rear jeans pocket. Release to put it back. |
+| F2, then V | Enable or mute your microphone for this session. When enabled, talk normally near a partner. |
+| Hold right mouse | Use the radio at any distance. Release to put it away and return to nearby speech. |
 | E | Use the door, wall switch, car door or marked object in front of you. Confirm a choice while examining it. Press E again while seated to get out. The Route 6 timetable and ranger desk map also open the field map. |
 | M | Unfold or put away the illustrated map. Escape also puts it away. |
 | Tab while the map is open | Switch to the town directory or back to the field map. |
@@ -21,6 +22,12 @@ Open the repository’s `HorrorGame` folder in Unity 6000.7.0f1. Choose **Alder 
 | F8 in solo | Switch between the walker and the [environment survey](AlderReach.md). Survey mode has its own camera controls. |
 
 The camera follows the local player. The owner sees the arms, equipment and lower body. The head and pullover cast shadows without blocking the view. The partner sees the same rig with the face, hood, boots, hands, equipment and clothing visible. Breathing follows your pace. Running never drains a meter or requires recovery. There is no health display. The paper map is a static illustration.
+
+## Flashlight and night testing
+
+The flashlight casts a wider pool on the path and softens when you look at a nearby wall or paper. It reaches up to 64 m, with an 88° outer cone at distance that opens to 106° up close. Fog and cover still limit what you can see. Try Fern Creek and the hall at 159 River Road after two minutes of play. Press **F** to compare with the light off. The brighter edges leave the creature's existing detection angle and range unchanged.
+
+For a quick chase test in the Unity Editor, start Play mode in solo or host a session. Select **Alder Reach / Survey camera** in the Hierarchy. In **Night Presence** under **Minutes from arrival**, set **Climax** to **0.2** during play. Walk along River Road toward the bridge with the map closed. The late phase starts at 12 seconds, and a pursuit needs an earlier appearance and a clear route. Stop Play mode to restore the scene's 19-minute setting. For normal timing and progression see [Creature direction](Night.md#creature-direction).
 
 ## Doorways and parked cars
 
@@ -32,19 +39,26 @@ Go to the blue estate wagon outside Alder Market. Aim at either front side door 
 
 ## Walking through water
 
-Keep using the movement keys in water. The player slows and raises his knees as the water deepens. In the river, the current carries him downstream as he starts swimming. Aim across the current and use a low shingle shelf to get out. If a high rock blocks the bank, back out and try farther along. The flashlight and radio remain available. This pass adds no drowning, health bar or damage.
+Keep using the movement keys in water. The player slows and raises his knees as the water deepens. In the river, the current carries him downstream as he starts swimming. Aim across the current and use a low shingle shelf to get out. If a high rock blocks the bank, back out and try farther along. The flashlight and radio remain available. There is no drowning or health bar. See [Last Watch](LastWatch.md) for enemy contact and recovery.
 
 Both clients use the same storm and share the player's depth through four bits in the existing motion packet. A partner can see wading, swimming and the transition back to walking. Use matching project versions for the two clients. Small drifting branches and individual splashes are local effects.
 
-## Two players on a trusted local network
+## Up to five players on a trusted local network
 
-1. Use matching copies of this project on two computers. Open the same valley in both and press Play.
+One person hosts and up to four others join. The host counts toward the five-player limit. Use network protocol 11 on every computer. The original project, the flashlight update and Last Watch on their own are older versions.
+
+- For an existing copy, stop Play and select **Assets → Import Package → Custom Package…**. Import the complete **Alder Reach - Five Players.unitypackage**. It includes Last Watch and the flashlight updates. Wait for compilation.
+- For a new copy, extract **Alder Reach - Five Players - Full Unity Project.zip** and add the extracted HorrorGame folder in Unity Hub. It already includes the update.
+
+1. Open the valley and press Play on each computer.
 2. On one computer press **F2**, then **Host LAN** or **H**. The test uses Unity Transport on UDP port 7777.
-3. On the other computer press **F2**, select the host address field with the mouse or Tab, and enter the first computer’s LAN IPv4 address. Select **Join** or press Enter. The default 127.0.0.1 only reaches the same computer.
-4. Each person who wants to send voice can enable **Microphone** or press **V** in the menu. Resume play and hold the right mouse button to speak. The microphone starts off. Only the person transmitting needs to opt in. The radio animation also works in solo and with the microphone off.
+3. Each guest should press **F2**, select the host address field with the mouse or Tab, and enter the first computer’s LAN IPv4 address. Select **Join** or press Enter. The default 127.0.0.1 only reaches the same computer.
+4. Each person who wants to send voice can enable **Microphone** or press **V** in the menu. Resume play and talk normally. Speech is clear up to 3 m, fades as you separate and cuts out at 18 m. Hold right mouse to reach every living teammate by radio at any distance. Each sender opts in separately. The microphone starts off. The radio animation also works in solo and with the microphone off.
 5. Select **Leave session** or press **L** in the open menu to return to solo. Leaving resets microphone consent. Moving between solo and co-op resets the spawn point.
 
-This is a direct-IP test. It does not include Internet matchmaking, relay, account authentication, transport encryption or host migration. Use a trusted LAN. Host and client independently simulate their own movement. Positions, aim, equipment and exertion are replicated. The host checks access, proximity and seat occupancy. Room switches, doors, seats, the investigation and the shared creature use protocol 9. Both players need the same furnished scene and code. Starting a new session resets these states. The game has no additional human NPCs.
+F2 shows the connected count. If a sixth player gets the full-session message, someone must leave before the new guest retries. A late arrival starts at an available Route 6 spot with the current group evidence and world state. The two front seats in each car remain separate. If the host leaves, the session ends.
+
+This is a direct-IP test. It does not include Internet matchmaking, relay, account authentication, transport encryption or host migration. Use a trusted LAN. Host and client independently simulate their own movement. Positions, aim, equipment and exertion are replicated. The host checks access, proximity and seat occupancy. Starting a new session resets these states. The game has no additional human NPCs.
 
 ## Project files
 
@@ -61,6 +75,8 @@ The original non-playable environment builder generates a separate fresh scene. 
 The later storm test exercised 48 landing attempts, including 14 that needed an angled approach or a retreat around rocks. The local two-peer test also checked transmitted depth, a visible remote swim stroke and a return to walking on land. See [Storm checks](Storm.md).
 
 ## Original walker validation on December 16, 2026
+
+The [five-player milestone](ImplementationStatus.md#five-player-lan) records the current tests. The checks below describe the original baseline. See [Last Watch checks](LastWatch.md#checks) for protocol 10.
 
 Unity Editor Play Mode covered spawning, walking, jumping and landing, the original sprint exhaustion and recovery (now removed), flashlight and radio state, the map, survey handoff, and operation of the market door. A short ground-contact and walking probe passed at each of the ten reference viewpoints. Testing did not follow every route between them.
 

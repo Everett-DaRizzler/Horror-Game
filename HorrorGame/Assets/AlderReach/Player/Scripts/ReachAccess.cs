@@ -43,7 +43,7 @@ namespace Alder
         }
         readonly NetworkVariable<AccessBits> world=new NetworkVariable<AccessBits>();
         readonly NetworkVariable<Ride> ride=new NetworkVariable<Ride>();
-        internal static readonly List<ReachPlayer> Walkers=new List<ReachPlayer>(4);
+        internal static readonly List<ReachPlayer> Walkers=new List<ReachPlayer>(AlderGame.PlayerLimit);
         void OnEnable(){if(!Walkers.Contains(this)) Walkers.Add(this);}
         void OnDisable(){Walkers.Remove(this);}
         public bool Seated => Car;
@@ -72,6 +72,7 @@ namespace Alder
         void WorldChanged(AccessBits old,AccessBits now) => game.Sync(old,now,false);
         public override void OnNetworkDespawn()
         {
+            recovery.OnValueChanged-=OnRecovery;
             records.OnValueChanged-=RecordsChanged;
             world.OnValueChanged-=WorldChanged;
             ride.OnValueChanged-=RideChanged;
@@ -80,7 +81,7 @@ namespace Alder
         }
         public void Use(AccessPoint point,int side=1)
         {
-            if(!Local || !point || (Seated&&Car!=point))return;
+            if(Incapacitated || !Local || !point || (Seated&&Car!=point))return;
             if(point.locked){game.Click(point,true);return;}
             if(!IsSpawned)Accept(point.index,side,Seated);
             else if(IsOwner)UseRpc(point.index,side,Seated);
@@ -89,7 +90,7 @@ namespace Alder
         void UseRpc(int index,int side,bool leaving) => Accept(index,side,leaving);
         void Accept(int index,int side,bool leaving)
         {
-            if(!game||index<0||index>=game.access.Length || (side!=1&&side!=-1))return;
+            if(Incapacitated||!game||index<0||index>=game.access.Length || (side!=1&&side!=-1))return;
             var p=game.access[index];
             if(!p || p.locked || leaving!=Seated)return;
             if(Seated)
@@ -104,6 +105,13 @@ namespace Alder
                 SetRide(new Ride{code=(index+1)*side});return;
             }
             if((origin-p.Centre).sqrMagnitude>3.45f*3.45f)return;
+            if(game.presence)game.presence.Knock(p.Centre);
+            ToggleAccess(p);
+            if(p.kind==AccessPoint.Kind.Door&&p.On&&game.presence)game.presence.Opened(this,p);
+        }
+        internal void ToggleAccess(AccessPoint p){
+            if(!p||p.locked||IsSpawned&&!IsServer)return;
+            int index=p.index;
             if(!IsSpawned){p.Apply(!p.Changed);game.Click(p,false);return;}
             var host=game.hostBody;
             if(!host)return;

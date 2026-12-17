@@ -2,7 +2,7 @@
 
 **Document status:** Baseline v1.0 — approved creative direction  
 **Project type:** First-person psychological / survival / atmospheric horror  
-**Players:** Single-player and two-player cooperative multiplayer  
+**Players:** Solo or co-op with up to five players, including the host.
 **Target playtime:** Approximately a couple of hours; exact length remains flexible
 
 This document is the source of truth for Codex and all specialist agents. Do not silently reinterpret or expand these requirements. If a change would materially alter the experience, ask the user.
@@ -47,33 +47,36 @@ The desired emotional arc is:
 - Some encounters should be authored with invisible triggers and carefully directed sequences.
 - Some encounters should use autonomous AI behavior.
 - Combine authored encounters and AI-driven behavior without making the distinction obvious to players.
-- Selected encounters may include jumpscares or chases.
+- Selected encounters may include jumpscares or chases. Include distinct threats, with one that stops while watched by any player.
+- Through the hunt, homes and occupied cars protect the players. At the climax every form can pursue into either shelter and ambush someone opening a room. A lethal catch returns only the victim to the start with papers and clues intact.
+- Keep the night dark with a small lift outdoors and deep shadows in unlit homes. Keep the existing score, rotate additional themes and mark hunts, pursuits, scares and death with sound.
 - The creature AI must be configurable and documented, with clear states, transitions, perception rules, navigation, search behavior, and recovery.
 - Avoid omniscient AI, unfair teleportation, and repetitive detection-radius attacks unless a specific scripted sequence is approved.
 
 ## 5. Player experience and mechanics
 Current approved direction:
-- First-person perspective. Both co-op players use the same approved character. Partners see the full body in a dark green hoodie with the hood down, worn jeans and brown boots.
-- Single-player and two-player co-op.
+- First-person perspective. All co-op players use the same approved character. Partners see the full body in a dark green hoodie with the hood down, worn jeans and brown boots.
+- Single-player and co-op for two to five players.
 - Flashlight can be switched on and off.
 - Flashlight battery does not deplete.
 - Walk at 2.1875 m/s on clear, level ground. Hold Shift to run at 5.8125 m/s without stamina depletion. Keep jumping, water resistance and movement-responsive breathing. No health bar.
 - Places to hide.
 - Players can enter furnished homes, public buildings and parked cars. Pressing E opens and closes hinged doors, operates room switches, and enters or leaves front seats. Some houses and vehicles start locked.
 - Players cannot lock or barricade doors under the current design.
-- Walkie-talkies for player communication. Hold right mouse to draw from the left rear jeans pocket and speak into the radio with the left hand. Keep the flashlight in the right hand.
+- Nearby partners can talk hands-free after enabling their microphones. Speech fades with separation and cuts out at distance.
+- Walkie-talkies for longer-range communication. Hold right mouse to draw from the left rear jeans pocket and speak into the radio with the left hand. Keep the flashlight in the right hand.
 - M opens the town and surroundings map. F switches the flashlight, Space jumps and E interacts.
 - No weapons.
-- No player-specific hallucinations or events where one co-op player sees a different world event from the other.
+- No player-specific hallucinations or events where one co-op player sees a different world event from the others.
 
 Mechanics should support vulnerability, exploration, and cooperation rather than combat power.
 
 ## 6. Multiplayer
-- Support solo play and two-player cooperative play.
-- The shared world should be coherent and consistent for both players.
+- Support solo play and co-op for one host and up to four guests.
+- The shared world should be coherent and consistent for all players.
 - Do not use asymmetric hallucinations or invisible-to-one-player world events as a horror mechanic.
 - AI, scripted encounters, doors, progression, and interactable state must be designed with an explicit authority/synchronization model.
-- Use Unity Netcode for GameObjects for the approved two-player test. The production service and hosting model are still open.
+- Use Unity Netcode for GameObjects for the five-player LAN session. The production service and hosting model are still open.
 
 ## 7. Story and mystery
 - The opening should be deliberately unexplained: players do not initially know exactly why they are there or what they are doing.
@@ -120,7 +123,7 @@ Unless the user explicitly changes the design:
 A feature is not accepted merely because it compiles. Review it against:
 - Does it support suspense and the intended emotional arc?
 - Does it fit the ordinary-but-wrong world?
-- Is it consistent in single-player and two-player co-op?
+- Is it consistent in solo and co-op with two to five players?
 - Is it reusable, configurable, and documented?
 - Has it been validated in the actual project context?
 - Are performance costs understood?

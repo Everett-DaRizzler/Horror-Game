@@ -12,7 +12,7 @@ This file records approved technical decisions. Do not treat proposals as approv
 | Topic | Status | Decision |
 |---|---|---|
 | Game perspective | Approved | First-person |
-| Player modes | Approved | Single-player and two-player co-op |
+| Player modes | Approved | Solo and co-op with up to five players including the host |
 | Setting | Approved | Isolated small town and surrounding forest |
 | Horror direction | Approved | Psychological, survival, atmospheric; suspense is primary |
 | Creature direction | Approved | Several creatures; primary creature is humanoid; limited direct interaction |
@@ -27,7 +27,7 @@ This file records approved technical decisions. Do not treat proposals as approv
 | Unity version | Approved | Existing HorrorGame editor is 6000.7.0f1 |
 | Render pipeline | Approved | Existing project uses HDRP 17.7.0 |
 | Input system | Approved | Existing project uses Input System 6.7.0 |
-| Networking solution | Approved for the two-player test | Unity Netcode for GameObjects. Installed 2.14.0 with Unity Transport for a local direct-IP prototype. |
+| Networking solution | Approved for five-player LAN play | Unity Netcode for GameObjects. Installed 2.14.0 with Unity Transport for a local direct-IP prototype. |
 | Target platforms/hardware | Not decided | Ask user |
 | Blender version and export workflow | Not decided | Inspect installed tools and choose with user |
 | Asset sourcing/licensing policy | Proposed | Prefer original or clearly licensed assets; document provenance |
@@ -42,7 +42,15 @@ This file records approved technical decisions. Do not treat proposals as approv
 | Encounters | Requested by the user, tuning under review | One host directs the shared scene. The local camera renders one of two variants from replicated state. Use time and evidence to control escalating encounters. |
 | Sound | Requested by the user | Use original adaptive music and synthesized mechanical and environmental takes. Preserve local distance and occlusion. |
 
-[Implementation notes](Night.md) record ownership, perception, transitions and test boundaries. Both players need the same protocol 9 build.
+[Implementation notes](Night.md) record ownership, perception, transitions and test boundaries. This milestone used protocol 9.
+
+## December 17, 2026 • Last Watch
+
+The user requested nearby speech, lethal encounters, a change in shelter safety at the climax, distinct creatures, more music and a small increase in night visibility. [Last Watch](LastWatch.md) records the tuning chosen for playtesting. Protocol 10 keeps the existing trusted LAN transport, uses one voice stream with two modes and gives the host authority over the shared threat, damaged glass and per-avatar return time. This milestone used protocol 10. The shared record survives individual deaths. The two existing rigs supply four runtime forms without a scene or prefab migration.
+
+## December 17, 2026 • Five-player LAN
+
+The requested maximum is one host and four guests. Protocol 11 reserves the next free place when approval runs, including requests in the same network tick. The server replicates a stable starting slot per avatar. Departure frees that slot without moving current players. Proximity frames target only the eligible teammates in range. Radio frames go to all other living players. The host continues to own the investigation, encounter and access state. See [Player](Player.md#up-to-five-players-on-a-trusted-local-network).
 
 ## Decision record template
 For each significant decision, add:

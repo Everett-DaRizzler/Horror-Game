@@ -49,7 +49,24 @@ namespace Alder
         public NetworkManager Session => session;
         const ushort Port=7777;
         NetworkManager session;
-        ulong? guest;
+        public const int PlayerLimit=5;
+        const string FullSession="Session full. All five places are taken.";
+        // Reserve at approval time. NGO may approve multiple clients in the
+        // same tick before the connected client list reflects any of them.
+        readonly ulong[] occupants=new ulong[PlayerLimit];
+        internal byte ArrivalSlot(ulong id){
+            if(id==NetworkManager.ServerClientId)return 0;
+            int index=Array.IndexOf(occupants,id,1);
+            return index<0?(byte)0:(byte)index;
+        }
+        internal Vector3 StartPoint(int slot)=>arrival+(slot switch{
+            1=>new Vector3(1.12f,0,.42f),
+            2=>new Vector3(2.24f,0,0),
+            3=>new Vector3(.56f,0,-1.12f),
+            4=>new Vector3(1.68f,0,-1.12f),
+            _=>Vector3.zero
+        });
+        internal static float StartYaw(int slot)=>slot==0?10.8f:9f;
         AlderSurvey survey;
         AlderWeather weather;
         Camera view;
@@ -86,13 +103,18 @@ namespace Alder
             Local=avatar;connecting=false;MapVisible=false;SetMenu(false);
             Follow(avatar);
         }
-        public void Rescue(){if(Local)Local.Place(arrival,10.8f);}
+        public void Rescue(){if(Local)Local.ReturnToStart();}
         public void Follow(ReachPlayer actor)
         {
             if(Surveying||Local!=actor)return;
             var t=actor.transform;
             transform.SetPositionAndRotation(t.TransformPoint(0,1.692f+actor.body.bob,.124f),
                 Quaternion.Euler(actor.Pitch,actor.Yaw,0));
+            if(actor.Incapacitated){
+                float drop=actor.Collapse;
+                transform.position-=Vector3.up*(actor.Seated?.12f:.88f)*drop;
+                transform.rotation*=Quaternion.Euler(21*drop,0,-31*drop);
+            }
         }
         public void SetDoor(bool open)
         {
@@ -129,15 +151,15 @@ namespace Alder
             if(session||Surveying)return false;
             if(!IPAddress.TryParse(ip,out var parsed)||parsed.AddressFamily!=System.Net.Sockets.AddressFamily.InterNetwork)
             {status="Enter the host's IPv4 address.";return false;}
-            var go=new GameObject("Alder Reach   /   two-player session");go.SetActive(false);
+            var go=new GameObject("Alder Reach   /   LAN session");go.SetActive(false);
             var transport=go.AddComponent<UnityTransport>();
             session=go.AddComponent<NetworkManager>();
             session.NetworkConfig=new NetworkConfig{
                 PlayerPrefab=player.gameObject,NetworkTransport=transport,TickRate=30,
-                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=9};
+                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=11};
             transport.SetConnectionData(host?"127.0.0.1":ip,Port,host?(loopbackOnly?"127.0.0.1":"0.0.0.0"):null);
             go.SetActive(true);
-            guest=null;
+            Array.Clear(occupants,0,occupants.Length);
             if(host)session.ConnectionApprovalCallback=Approve;
             session.OnClientDisconnectCallback+=Disconnected;
             if(Local){Local.voice.StopTalking();Local.gameObject.SetActive(false);Destroy(Local.gameObject);Local=null;}
@@ -153,24 +175,32 @@ namespace Alder
         }
         void Approve(NetworkManager.ConnectionApprovalRequest request,NetworkManager.ConnectionApprovalResponse reply)
         {
-            bool host=request.ClientNetworkId==NetworkManager.ServerClientId;
-            reply.Approved=host||!guest.HasValue||guest.Value==request.ClientNetworkId;
-            if(!host&&reply.Approved)guest=request.ClientNetworkId;
-            reply.CreatePlayerObject=reply.Approved;reply.Pending=false;
-            if(!reply.Approved){reply.Reason="Both places are taken.";return;}
-            reply.Position=arrival+(host?Vector3.zero:new Vector3(1.12f,0,.42f));
-            reply.Rotation=Quaternion.Euler(0,host?10.8f:9,0);
+            ulong id=request.ClientNetworkId;
+            int slot=ArrivalSlot(id);
+            if(id!=NetworkManager.ServerClientId&&slot==0)
+                slot=Array.IndexOf(occupants,0UL,1);
+            reply.Pending=false;
+            reply.Approved=reply.CreatePlayerObject=slot>=0;
+            if(slot<0){reply.Reason=FullSession;return;}
+            occupants[slot]=id;
+            reply.Position=StartPoint(slot);
+            reply.Rotation=Quaternion.Euler(0,StartYaw(slot),0);
         }
         void Disconnected(ulong id)
         {
             if(!session||leaving)return;
-            if(guest==id)guest=null;
-            if(!session.IsServer||id==session.LocalClientId){status="Disconnected. Returning to solo.";returnSolo=true;}
+            if(session.IsServer&&id!=NetworkManager.ServerClientId){
+                int slot=ArrivalSlot(id);
+                if(slot>0)occupants[slot]=0;
+                return;
+            }
+            status=session.DisconnectReason==FullSession?FullSession:"Disconnected. Returning to solo.";
+            returnSolo=true;
         }
         public void Leave(string message="Playing solo")
         {
             if(!session)return;
-            guest=null;status=message;connecting=false;leaving=true;returnSolo=false;MicAllowed=false;
+            Array.Clear(occupants,0,occupants.Length);status=message;connecting=false;leaving=true;returnSolo=false;MicAllowed=false;
             session.OnClientDisconnectCallback-=Disconnected;
             if(Local){Local.voice.StopTalking();Local=null;}
             session.Shutdown();
@@ -342,12 +372,13 @@ namespace Alder
                 if(moving&&angle==0&&!DoorOpen&&Local&&hardware)hardware.MarketShut(marketDoor);
             }
             var k=Keyboard.current;var m=Mouse.current;
+            if(Local&&Local.Incapacitated){wasOn=false;prompt=null;return;}
             if(k!=null&&k.f8Key.wasPressedThisFrame&&!session){Survey(!Surveying);return;}
             if(Surveying)return;
             if(inquiry&&!menu&&inquiry.Handle(k,Application.isFocused)){
                 wasOn=false;prompt=null;
                 bool talking=Application.isFocused&&m!=null&&m.rightButton.isPressed&&!inquiry.IsFinale;
-                Local.Equip(Local.Lamp,talking);Local.voice.SetTalk(MicAllowed,Local.Speaking);
+                Local.Equip(Local.Lamp,talking);Local.voice.SetTalk(MicAllowed&&!inquiry.IsFinale,Local.Speaking);
                 Local.Drive(Vector2.zero,false,false,dt);return;
             }
             bool consumed=menu;
@@ -373,13 +404,13 @@ namespace Alder
             }
             wasOn=active;
             Local.Equip(active&&k.fKey.wasPressedThisFrame?!Local.Lamp:Local.Lamp,active&&m.rightButton.isPressed);
-            Local.voice.SetTalk(MicAllowed,Local.Speaking);
+            Local.voice.SetTalk(MicAllowed&&!menu&&!consumed,Local.Speaking);
             Local.Drive(axis,active&&(k.leftShiftKey.isPressed||k.rightShiftKey.isPressed),active&&k.spaceKey.wasPressedThisFrame,dt);
             prompt=active?Inspect(k.eKey.wasPressedThisFrame):null;
         }
         public string Inspect(bool use)
         {
-            if(!Local)return null;
+            if(!Local||Local.Incapacitated)return null;
             if(Local.Seated)
             {
                 var car=Local.Car;
@@ -499,7 +530,8 @@ namespace Alder
                 GUI.Label(new Rect(433,24,98,26),"CHANNEL 06",highlight);
                 bool connected=session&&session.IsConnectedClient&&!leaving;
                 string line=connected?(session.IsHost?"Hosting on LAN":"Joined "+address)+"    /    "+
-                    session.ConnectedClientsIds.Count+" of 2 connected":status;
+                    session.ConnectedClientsIds.Count+" of "+PlayerLimit+" connected":
+                    status=="Playing solo"?"Playing solo    /    Host up to "+PlayerLimit+" players on LAN":status;
                 GUI.Label(new Rect(29,51,495,23),line,caption);
                 Fill(new Rect(28,83,496,1),Edge);
                 GUI.Label(new Rect(28,89,165,21),session?"SESSION":"LOCAL NETWORK",highlight);
@@ -512,7 +544,7 @@ namespace Alder
                 }
                 if(!connecting&&MicButton.Contains(pointer))Fill(MicButton,Active);
                 GUI.Label(new Rect(30,171,303,21),"Microphone",action);
-                GUI.Label(new Rect(30,193,409,23),"Hold right mouse to transmit to your partner.",small);
+                GUI.Label(new Rect(30,193,409,23),"Open mic nearby (18 m). Hold right mouse for radio.",small);
                 GUI.Label(new Rect(447,182,37,25),MicAllowed?"ON":"OFF",MicAllowed?highlight:small);
                 var box=new Rect(486,183,32,23);
                 Box(box,MicAllowed?Ochre:Edge,Recess);GUI.Label(box,"V",key);
@@ -530,7 +562,17 @@ namespace Alder
             if(Surveying||Event.current.type!=EventType.Repaint)return;
             Styles();float w=Screen.width,h=Screen.height;
             Color dark=new Color(.027f,.051f,.048f,.96f);
-            if(inquiry&&!menu&&inquiry.Draw(w,h))return;
+            if(Local&&Local.Incapacitated){
+                float a=Local.Blackout;
+                Fill(new Rect(0,0,w,h),new Color(.005f,.007f,.009f,a));
+                if(a>.98f){
+                    var msg="R O U T E   6     /     "+(Local.Deaths==1?"Back at the shelter":"Back at the shelter  ·  "+Local.Deaths);
+                    float size=caption.CalcSize(new GUIContent(msg)).x;
+                    GUI.Label(new Rect((w-size)*.5f,h*.65f,size+3,26),msg,caption);
+                }
+                return;
+            }
+            if(inquiry&&!menu&&inquiry.Draw(w,h)){VoiceLine(w,h);return;}
             if(MapVisible&&chart)
             {
                 Fill(new Rect(0,0,w,h),new Color(.015f,.018f,.016f,.8f));
@@ -539,7 +581,7 @@ namespace Alder
                 float x=Mathf.Min(w*.923f,h*.887f*aspect),y=x/aspect;
                 var r=new Rect(.5f*(w-x),.5f*(h-y),x,y);
                 GUI.DrawTexture(r,chart,ScaleMode.StretchToFill);
-                GUI.Label(new Rect(r.x,r.yMax+1,x,25),inquiry?"M   /   Fold map          TAB   /   Street directory":"M   /   Fold map",caption);return;
+                GUI.Label(new Rect(r.x,r.yMax+1,x,25),inquiry?"M   /   Fold map          TAB   /   Street directory":"M   /   Fold map",caption);VoiceLine(w,h);return;
             }
             if(menu){DrawMenu(w,h);return;}
             if(!Local)return;
@@ -552,7 +594,11 @@ namespace Alder
                 Fill(new Rect(w/2-size/2-12,promptY,size+24,34),dark);
                 GUI.Label(new Rect(w/2-size/2,promptY,size+2,34),label,caption);
             }
-            if(Local.Speaking)
+            VoiceLine(w,h);
+        }
+        void VoiceLine(float w,float h)
+        {
+            if(Local&&(Local.Speaking||(MicAllowed&&session)))
             {
                 var line=!MicAllowed?"06   /   Mic off   ·   F2":Local.voice.Status;
                 GUI.Label(new Rect(30,h-61,470,35),line,caption);
@@ -560,5 +606,3 @@ namespace Alder
         }
     }
 }
-
-

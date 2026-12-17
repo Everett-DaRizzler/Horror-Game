@@ -8,6 +8,7 @@ namespace Alder
     {
         Light spill;
         Vector3 axis;
+        float beamFocus;
         HDAdditionalLightData mainCone;
         bool glassGlare,originalSpecular;
         void AimBeam(float dt){
@@ -20,20 +21,22 @@ namespace Alder
                 spill=socket.AddComponent<Light>();spill.type=LightType.Point;
                 var info=socket.AddComponent<HDAdditionalLightData>();
                 info.affectSpecular=false;
-                spill.lightUnit=LightUnit.Lumen;spill.color=new Color(1,.829f,.608f);
-                spill.range=2.37f;spill.shadows=LightShadows.None;
-                spill.intensity=31;
-                beam.spotAngle=59;beam.innerSpotAngle=14;beam.range=44;
-                beam.intensity=2760;
+                info.volumetricDimmer=0;
+                spill.lightUnit=LightUnit.Candela;spill.color=new Color(1,.829f,.608f);
+                spill.range=4.8f;spill.shadows=LightShadows.None;
+                beam.lightUnit=LightUnit.Candela;beam.range=64;
+                mainCone=beam.GetComponent<HDAdditionalLightData>();
+                originalSpecular=mainCone&&mainCone.affectSpecular;
+                // Keep the rain visible without making the air brighter than the trail.
+                if(mainCone)mainCone.volumetricDimmer=.053f;
                 beam.color=new Color(1,.91f,.786f);
             }
-            bool soften=game.inquiry.Progress.Ending==2&&game.inquiry.Clock-game.inquiry.EndingAt<7.3f;
+            var threat=game.presence;
+            bool breach=Seated&&threat&&threat.Current.breach>0&&
+                (threat.Current.seatEye-transform.position).sqrMagnitude<5;
+            bool soften=Seated||game.inquiry.Progress.Ending==2&&game.inquiry.Clock-game.inquiry.EndingAt<7.3f;
             if(soften!=glassGlare){
                 glassGlare=soften;
-                if(!mainCone){
-                    mainCone=beam.GetComponent<HDAdditionalLightData>();
-                    originalSpecular=mainCone&&mainCone.affectSpecular;
-                }
                 // The wet sash would mirror a white disc over the two fine trails.
                 if(mainCone)mainCone.affectSpecular=originalSpecular&&!soften;
             }
@@ -46,14 +49,39 @@ namespace Alder
             float range=10f;
             if(Physics.Raycast(eye,gaze,out var hit,range,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
                 range=Clamp(hit.distance,.86f,10f);
-            float focus=InverseLerp(1.1f,9.6f,range);
-            beam.spotAngle=MoveTowards(beam.spotAngle,Lerp(62,37,focus),97*dt);
-            beam.intensity=Lerp(2130,3980,focus);
+            // The creature is skinned without a rigid head collider. Don't
+            // meter the far wall through its face during a close encounter.
+            float faceGain=1;
+            if(threat&&threat.Current.Visible){
+                var f=threat.Current;
+                var delta=f.feet+Vector3.up*(f.variant==2?.9f:f.confined?1.5f:2.32f)-eye;
+                float metres=delta.magnitude;
+                if(metres<4.2f&&Vector3.Dot(delta.normalized,gaze)>.71f){
+                    range=Min(range,metres);
+                    faceGain=Lerp(.23f,1,SmoothStep(0,1,InverseLerp(1.8f,4.2f,metres)));
+                }
+            }
+            // Open up at arm's length. Reduce output quickly on paper and ease
+            // back up when a branch or a door frame moves out of the beam.
+            float target=InverseLerp(1.28f,9.6f,range);
+            float response=target<beamFocus?32f:7f;
+            beamFocus=axis==Vector3.zero?target:Lerp(beamFocus,target,1-Exp(-response*dt));
+            // HDRP uses full cone angles in degrees and spot intensity in candela.
+            beam.spotAngle=Lerp(106,88,beamFocus);
+            beam.innerSpotAngle=Lerp(31,38,beamFocus);
+            float closePower=Lerp(860,1570,InverseLerp(.86f,1.28f,range));
+            beam.intensity=Lerp(closePower,27000,beamFocus*Lerp(.62f,1,beamFocus));
+            beam.intensity*=faceGain;
+            spill.intensity=Lerp(128,370,beamFocus)*Sqrt(faceGain);
+            if(Seated){
+                // At the side window the bezel sits centimetres from the glass.
+                beam.intensity=Min(beam.intensity,breach?16:Lerp(112,5600,beamFocus));
+                spill.intensity=breach?3:23;
+            }
             var direction=(eye+gaze*range-beam.transform.position).normalized;
             float present=1-Exp(-24*dt);
             axis=axis==Vector3.zero?direction:Vector3.Slerp(axis,direction,present);
             beam.transform.rotation=Quaternion.LookRotation(Vector3.Slerp(axis,body.torch.forward,.1f));
-            spill.intensity=Lerp(53,16,InverseLerp(.97f,6,range));
         }
     }
 }

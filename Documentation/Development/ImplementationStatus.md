@@ -6,6 +6,16 @@ Last updated on December 17, 2026.
 
 The Alder Reach environment is available in Unity. See [Alder Reach](AlderReach.md) for the scene, controls, asset layout, build tools, and limitations. The equipped scene starts in first person. See [the player handoff](Player.md) for controls, LAN setup and test boundaries. The creative requirements remain in [Game Requirements](../GameRequirements.md).
 
+## Five-player LAN
+
+The [current LAN version](Player.md#up-to-five-players-on-a-trusted-local-network) uses protocol 11. AlderGame handles approval and the connection count. ReachRecovery and ReachAccess support assigned starting places and per-player returns. RadioVoice routes separate streams per teammate. Soundscape and RiverFlow support a full party. No new packages, scenes or prefab changes.
+
+Two Unity Play Mode runs passed 44 group checks with separate Unity Transport endpoints on one computer. The tests included rosters from two to five, concurrent attempts at the final place, a sixth-player denial, guest shutdown, reconnect, occupied seats, late-join evidence, shared threat state, each player freezing the Veil, water tracking, isolated and simultaneous respawns, split conversation groups and all 20 directed voice paths. The existing two-player tests also passed. The group tests used one rendered world and synthetic speech. Five physical computers, headset quality and performance across a home network remain unverified.
+
+## Last Watch
+
+[Last Watch](LastWatch.md) adds hands-free proximity voice, four shared enemy forms, shelter pursuits at the climax, lethal contact with individual return to Route 6, new adaptive music, sound cues and night lighting adjustments. That milestone used protocol 10. Automated checks cover the occupied scene, simulated encounters, local two-peer replication and synthetic voice. Physical headsets and a two-computer playtest remain unverified for this version.
+
 ## Leave a Light
 
 The [night investigation](Night.md) adds two linked routes, a shared journal, street directory, optional reports, two outcomes, unreliable circuits, new audio, an adaptive score and escalating creature encounters. [Interior fittings](Interiors.md) covers the photographic review. [Play checks](NightChecks.md) records the QA coverage and remaining limitations. These checks supersede the earlier asset and lock counts below.

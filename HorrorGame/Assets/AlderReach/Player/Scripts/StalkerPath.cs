@@ -39,6 +39,20 @@ namespace Alder
             }
         }
         static Survey map;
+        // Only the house being entered supplies its deck and steps. A shorter
+        // capsule fits below its lintels. Field probes stay strictly outdoors.
+        Transform dwelling;
+        public void RouteThrough(Transform home){
+            if(home==dwelling)return;
+            dwelling=home;Reset();
+        }
+        static bool Landing(Collider c,Transform home,float y){
+            return home&&c.transform==home&&y<=home.position.y+.43f&&y>=home.position.y-.13f;
+        }
+        public static bool IndoorFooting(Transform home,Vector3 start,out Vector3 feet){
+            Prepare();
+            return Land(start,.54f,.76f,out feet,home);
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Unload()=>map=null;
@@ -50,7 +64,7 @@ namespace Alder
 
         // Town structures, furniture and vehicles share the ground's collision
         // layer. Only authored outdoor grades can support the creature, including
-        // the two spans and their approaches. Doors never grant indoor access.
+        // the two spans and their approaches. A separate traversal profile admits the active house.
         static bool Outdoor(Collider c)
         {
             if(map.grades.TryGetValue(c,out bool allowed))return allowed;
@@ -184,7 +198,7 @@ namespace Alder
             return true;
         }
 
-        static bool Support(Vector3 seed,float up,float down,out Vector3 feet)
+        static bool Support(Vector3 seed,float up,float down,out Vector3 feet,Transform home=null)
         {
             feet=default;
             var start=seed+Vector3.up*up;
@@ -198,7 +212,7 @@ namespace Alder
                    other.normal.y<.69f||Abs(floor.point.y-other.point.y)>.07f)return false;
             }
             if(floor.normal.y<.69f)return false;
-            if(!Outdoor(floor.collider)){
+            if(!Outdoor(floor.collider)&&!Landing(floor.collider,home,floor.point.y)){
                 // Town.Market combines the exterior walk with the shop. The
                 // higher tile floor and all other building surfaces stay closed.
                 if(floor.collider!=map.market||seed.x<7.49f||seed.x>=9.90f||
@@ -216,10 +230,10 @@ namespace Alder
             return true;
         }
 
-        static bool Land(Vector3 seed,float up,float down,out Vector3 feet)
+        static bool Land(Vector3 seed,float up,float down,out Vector3 feet,Transform home=null)
         {
-            if(!Support(seed,up,down,out feet))return false;
-            int count=Physics.OverlapCapsuleNonAlloc(feet+Low,feet+High,Radius,map.contacts,Layers,Ignore);
+            if(!Support(seed,up,down,out feet,home))return false;
+            int count=Physics.OverlapCapsuleNonAlloc(feet+Low,feet+(home?Vector3.up*(1.86f-Radius):High),Radius,map.contacts,Layers,Ignore);
             if(count==map.contacts.Length)return false;
             for(int i=0;i<count;i++)if(Solid(map.contacts[i]))return false;
             return true;
@@ -227,37 +241,37 @@ namespace Alder
 
         static Vector3 Flat(Vector3 d){d.y=0;return d;}
 
-        static bool Sweep(Vector3 a,Vector3 b)
+        static bool Sweep(Vector3 a,Vector3 b,Transform home=null)
         {
             if(Timber(a,b,Radius,Height))return false;
             var delta=b-a;
             float length=delta.magnitude;
-            return length<.0001f||!Blocked(Physics.CapsuleCastNonAlloc(a+Low,a+High,Radius,
+            return length<.0001f||!Blocked(Physics.CapsuleCastNonAlloc(a+Low,a+(home?Vector3.up*(1.86f-Radius):High),Radius,
                 delta/length,map.hits,length,Layers,Ignore));
         }
 
-        static bool Probe(Vector3 a,Vector3 offset,out Vector3 b)
+        static bool Probe(Vector3 a,Vector3 offset,out Vector3 b,Transform home=null)
         {
             float reach=Max(Step,offset.magnitude*1.06f)+Skin;
-            return Land(a+offset,reach,reach,out b)&&Sweep(a,b);
+            return Land(a+offset,reach,reach,out b,home)&&Sweep(a,b,home);
         }
 
         // A diagonal link can clip a river bend or cut across a steep bank even
         // when both ends are dry. Check the intermediate grade before accepting.
-        static bool Supported(Vector3 a,Vector3 b,float spacing)
+        static bool Supported(Vector3 a,Vector3 b,float spacing,Transform home=null)
         {
             var d=b-a;
             int samples=CeilToInt(Flat(d).magnitude/spacing);
             for(int i=1;i<samples;i++)
-                if(!Support(a+d*(i/(float)samples),Step,Step,out _))return false;
+                if(!Support(a+d*(i/(float)samples),Step,Step,out _,home))return false;
             return true;
         }
 
         // A long sweep can pass above low roadside clutter while the shorter
         // stride lands in it as the feet drop off the kerb. Require the actual
         // first landing on plan departure and again before cutting a corner.
-        static bool TryStride(Vector3 a,Vector3 offset,out Vector3 b)=>
-            Probe(a,Vector3.ClampMagnitude(offset,.38f),out b)&&Supported(a,b,.13f);
+        static bool TryStride(Vector3 a,Vector3 offset,out Vector3 b,Transform home=null)=>
+            Probe(a,Vector3.ClampMagnitude(offset,.38f),out b,home)&&Supported(a,b,.13f,home);
 
         // A turn away from an obstacle must clear the whole capsule, not
         // just a ray at chest height. Include the first actual foot landing.
@@ -297,7 +311,7 @@ namespace Alder
             origin=feet;goalAtPlan=goal;
             var forward=Flat(goal-feet);
             startDistance=bestDistance=forward.magnitude;
-            axis=forward.normalized*Pitch;
+            axis=forward.normalized*(dwelling&&startDistance<6?.35f:Pitch);
             side=Vector3.Cross(Vector3.up,axis);
             visited=remaining=0;careful=close;
             best=open[0]=Centre;frontier=1;
@@ -313,14 +327,14 @@ namespace Alder
                 int index=x+Side*z;
                 ref Node child=ref grid[index];
                 if(child.state==2)continue;
-                float step=Pitch*(dx*dz==0?1:1.414214f);
+                float step=axis.magnitude*(dx*dz==0?1:1.414214f);
                 if(child.state==1&&child.cost<=node.cost+step)continue;
                 Vector3 p=origin+axis*(z-HalfGrid)+side*(x-HalfGrid);
-                if(!Probe(node.p,Flat(p-node.p),out var next))continue;
+                if(!Probe(node.p,Flat(p-node.p),out var next,dwelling))continue;
                 float cost=node.cost+Vector3.Distance(next,node.p);
                 if(child.state==1&&child.cost<=cost)continue;
-                if(!Supported(node.p,next,careful?.13f:.53f))continue;
-                if(id==Centre&&!TryStride(node.p,Flat(next-node.p),out _))continue;
+                if(!Supported(node.p,next,careful?.13f:.53f,dwelling))continue;
+                if(id==Centre&&!TryStride(node.p,Flat(next-node.p),out _,dwelling))continue;
                 if(child.state==0)open[frontier++]=index;
                 child=new Node{state=1,parent=id,p=next,cost=cost,
                     score=cost+1.55f*Flat(next-goalAtPlan).magnitude};
@@ -339,7 +353,7 @@ namespace Alder
                 grid[id].state=2;
                 float left=Flat(grid[id].p-goalAtPlan).magnitude;
                 if(left<bestDistance){best=id;bestDistance=left;}
-                bool finish=left<Pitch*.82f||startDistance-left>=11f||++visited>=MaxVisits;
+                bool finish=left<axis.magnitude*.82f||startDistance-left>=11f||++visited>=MaxVisits;
                 if(!finish)Expand(id);
                 if(!finish&&frontier>0)continue;
                 frontier=0;
@@ -356,8 +370,8 @@ namespace Alder
         {
             for(int count=Max(1,remaining-3);count<remaining;count++){
                 var next=route[count-1];
-                if(!Sweep(feet,next)||!Supported(feet,next,careful?.13f:.25f))continue;
-                if(!TryStride(feet,Flat(next-feet),out _))continue;
+                if(!Sweep(feet,next,dwelling)||!Supported(feet,next,careful?.13f:.25f,dwelling))continue;
+                if(!TryStride(feet,Flat(next-feet),out _,dwelling))continue;
                 remaining=count;
                 return;
             }
@@ -393,13 +407,13 @@ namespace Alder
                 }
                 if(remaining==0&&lookAhead<=0&&direct.sqrMagnitude>1.44f){
                     lookAhead=.48f;
-                    if(!Probe(feet,direct.normalized*1.12f,out _)){Begin(feet,goal,false);break;}
+                    if(!Probe(feet,direct.normalized*1.12f,out _,dwelling)){Begin(feet,goal,false);break;}
                 }
                 var aim=remaining>0?Flat(route[remaining-1]-feet):direct;
                 // Project a short, fixed stride instead of probing one frame
                 // ahead. The root can climb over several frames without losing
                 // horizontal momentum. Still check every 13 cm for water/gaps.
-                if(!TryStride(feet,aim,out var hit)){
+                if(!TryStride(feet,aim,out var hit,dwelling)){
                     if(careful&&remaining>0&&Flat(feet-origin).sqrMagnitude<.01f){Stalled=true;break;}
                     Begin(feet,goal,true);
                     break;

@@ -28,7 +28,7 @@ namespace Alder
         void FileRpc(byte id,int answer)=>FileServer((Leaf)id,answer);
         void FileServer(Leaf id,int answer)
         {
-            if(!game||!game.inquiry||!game.inquiry.Accept(this,id,answer,out var next))return;
+            if(Incapacitated||!game||!game.inquiry||!game.inquiry.Accept(this,id,answer,out var next))return;
             if(!IsSpawned)game.inquiry.Apply(next,false);
             else if(game.hostBody)game.hostBody.records.Value=next;
         }

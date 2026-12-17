@@ -76,6 +76,7 @@ namespace Alder
             if(IsSpawned && IsServer && IsOwner)marketOpen.Value=game.DoorOpen;
             JoinRecords();
             JoinAccess();
+            JoinRecovery();
             Animate(1/60f);
         }
         public void SetExterior(bool show)
@@ -98,7 +99,7 @@ namespace Alder
         // A single entry point for captured input and reproducible movement tests.
         public void Drive(Vector2 axes,bool run,bool jump,float dt)
         {
-            if(!ready || !Local || !motor.enabled)return;
+            if(!ready || !Local || !motor.enabled || Incapacitated)return;
             axes=Vector2.ClampMagnitude(axes,1);
             // Sample only on the owning peer. Network pose snapshots already include displacement.
             Vector3 current=Vector3.zero;
@@ -157,7 +158,8 @@ namespace Alder
         {
             if(!ready||!game)return;
             float dt=Min(.1f,Time.deltaTime);
-            if(!Local && IsSpawned)
+            UpdateRecovery();
+            if(!Local && IsSpawned && !Incapacitated)
             {
                 var frame=state.Value;
                 if((frame.flags&8)!=0)
@@ -203,7 +205,7 @@ namespace Alder
                 expression.SetBlendShapeWeight(0,age<0?0:100*Clamp01(1-Abs(age-.074f)/.074f));
                 if(age>.16f)nextBlink=faceTime+2.6f+2.9f*Mathf.PerlinNoise(faceTime,1.72f);
                 float syllable=.43f+.26f*Sin(faceTime*25.7f)+.19f*Sin(faceTime*38);
-                expression.SetBlendShapeWeight(1,100*Clamp01((draw-.84f)/.16f)*syllable+effort*9);
+                expression.SetBlendShapeWeight(1,Max(100*Clamp01((draw-.84f)/.16f)*syllable,voice.VoiceLevel*48)+effort*9);
             }
             if(game&&game.Wetness!=lastWet)
             {
@@ -219,23 +221,23 @@ namespace Alder
                             r.SetPropertyBlock(block,j);
                 }
             }
-            beam.enabled=lamp&&(!game||!game.Surveying);
+            if(Incapacitated)body.Slump(Collapse);
+            beam.enabled=lamp&&!Incapacitated&&(!game||!game.Surveying);
             lens.enabled=beam.enabled;
             if(game&&game.inquiry)AimBeam(dt);
             foley.Tick(effort,motion.magnitude,grounded,body.leftStep,body.rightStep,Local,dt,WaterDepth);
         }
         public void OperateDoor()
         {
+            if(Incapacitated)return;
             if(!IsSpawned)game.SetDoor(!game.DoorOpen);
             else if(IsOwner)RequestDoorRpc();
         }
         [Rpc(SendTo.Server,InvokePermission=RpcInvokePermission.Owner)]
         void RequestDoorRpc()
         {
-            if(game && Vector3.Distance(transform.position,game.marketDoor.position)<3.4f)
+            if(game && !Incapacitated && Vector3.Distance(transform.position,game.marketDoor.position)<3.4f)
                 game.SetDoor(!game.DoorOpen);
         }
     }
 }
-
-

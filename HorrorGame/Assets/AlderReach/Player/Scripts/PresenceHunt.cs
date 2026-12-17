@@ -18,9 +18,75 @@ namespace Alder
             if(penetration>0)shift+=axis*penetration;
             return shift;
         }
+        bool strikePaid;
+        float rattleUntil;
+        Vector3 rattle;
+        internal void Knock(Vector3 at){rattle=at;rattleUntil=clock+2.3f;}
+
+        bool HeldInView(){
+            foreach(var p in ReachPlayer.Walkers){
+                if(!Ready(p)||p.Protected)continue;
+                var eye=Eyes(p);
+                var local=Quaternion.Inverse(Quaternion.Euler(p.Pitch,p.Yaw,0))*
+                    (pose.feet+up*(Height*.76f)-eye);
+                if(local.z<.01f||Abs(local.x)>local.z*1.12f||Abs(local.y)>local.z*.68f)continue;
+                if(p.Seated){
+                    if(Cabin&&p.Car==focus.Car&&Horizontal(eye-pose.feet).sqrMagnitude<6)return true;
+                    // Start beyond the car's simplified window collision hull.
+                    var delta=pose.feet+up*Height-eye;
+                    eye+=delta.normalized*Min(2.6f,delta.magnitude*.85f);
+                }
+                if(Line(eye,pose.feet,Height))return true;
+            }
+            return false;
+        }
+        bool CommitGrab(float span){
+            if(!WithinReach())return false;
+            // Don't plant the feet at maximum arm extension while following
+            // someone. Close enough to catch a steady walk, leaving a sprint
+            // or a turn behind cover as a way to beat the wind-up.
+            var direction=Horizontal(focus.transform.position-pose.feet).normalized;
+            var walk=focus.transform.TransformDirection(new Vector3(focus.Travel.x,0,focus.Travel.y));
+            float escaping=Clamp(Vector3.Dot(walk,direction),0,ReachPlayer.WalkSpeed);
+            return span<=Max(.89f,reachDistance-.46f*escaping);
+        }
+        bool WithinReach(){
+            if(!CanHunt(focus))return false;
+            if(focus.Seated)return WindowClose()&&pose.breach>=1;
+            var target=focus.transform.position;
+            return Abs(target.y-pose.feet.y)<1.08f&&
+                Horizontal(target-pose.feet).magnitude<=reachDistance&&
+                StalkerPath.Clear(pose.feet+up*Min(Height,1.41f),Eyes(focus));
+        }
         void Tick(float dt)
         {
             if(!pose.Visible){Select();return;}
+            if(strikePaid){
+                if(Age>1.06f)Finish();
+                return;
+            }
+            // A stare from either participant stops the whole shared rig.
+            // Pause its timers too, so looking away resumes the same action.
+            pose.frozen=pose.variant==1&&HeldInView();
+            if(pose.frozen){
+                pose.began+=dt;stale+=dt;retreatAt+=dt;beforeContact+=dt;
+                if(!seen){seen=true;Reveals++;}
+                return;
+            }
+            if(pose.move==Reach){
+                if(Age>=.39f){
+                    if(WithinReach()&&focus.Caught()){
+                        strikePaid=true;
+                        // Leave room for quieter sightings after a catch. A door
+                        // ambush remains possible once the walker has recovered.
+                        panicAfter=clock+(Stage==3?Pick(39,57):Pick(72,96));
+                        Cue(Echo.Death,Eyes(focus));return;
+                    }
+                    if(Age>.78f&&Ready(focus))Flee();
+                    else if(!Ready(focus))Finish();
+                }
+                return;
+            }
             bool visible=false,direct=false,notice=false,beam=false;
             float best=float.PositiveInfinity;
             ReachPlayer found=null;
@@ -33,19 +99,28 @@ namespace Alder
                 if(!Perceive(p,out float distance,out bool lamp))continue;
                 if(lamp)beam=true;
                 float score=p==focus?distance*.71f:distance;
+                if(pose.variant==3&&(p.Speaking||p.Speed>3.45f))score*=.27f;
                 if(score<best){best=score;found=p;}
             }
             if(visible&&!seen){Reveals++;seen=true;}
             obscure=visible?0:obscure+dt;
             if(visible)peep+=dt;
             if(direct||beam)beaten+=dt;else beaten=Max(0,beaten-dt*.8f);
+            if(found&&((pose.breach>0||pushing)&&CanHunt(focus))&&found!=focus)found=null;
             if(found){
                 focus=found;stale=clock;scent=found.transform.position;notice=true;
             }
             if(!Ready(focus)){ExitIfSafe();return;}
+            DirectHunt();
+            if(committed&&Stage==3&&CanHunt(focus)&&(Cabin||insideHunt)){
+                // Doors and the car body occlude the eye test. Continue along
+                // the physical route to the occupied shelter during a chase.
+                notice=true;stale=clock;scent=focus.transform.position;
+            }
+            if(Cabin==false||!WindowClose())pose.breach=0;
             float span=Horizontal(focus.transform.position-pose.feet).magnitude;
             bool afraid=span<(Stage==0?16:7)||beaten>(Stage==0?.16f:.68f);
-            bool hunting=committed&&notice&&clock>=beforeContact&&!focus.Sheltered;
+            bool hunting=committed&&notice&&clock>=beforeContact&&CanHunt(focus);
             float pace=0,bend=0,angle=pose.heading,look=0;
             switch(pose.move){
                 case Cross:
@@ -82,20 +157,26 @@ namespace Alder
                     pace=1.71f;look=Aim(goal-pose.feet);
                     bend=.41f;break;
                 case Rush:
-                    if(clock>retreatAt||focus.Sheltered){Flee();break;}
+                    if(clock>retreatAt||!CanHunt(focus)){Flee();break;}
+                    if(Cabin&&CarAttack(dt))return;
                     if(clock-stale>lostAfter||stuck>1.1f){
                         bool obstruction=stuck>1.1f;
                         if(obstruction&&retries>0){Flee();break;}
                         Enter(Search);
                         goal=obstruction?pose.feet:scent;break;
                     }
-                    if(notice&&span<=reachDistance&&Abs(scent.y-pose.feet.y)<1.08f&&
-                        StalkerPath.Clear(pose.feet+up*1.41f,Eyes(focus))){
+                    if(notice&&!Cabin&&CommitGrab(span)){
                         Enter(Reach);Cue(Echo.Clutch,pose.feet+up*1.54f);
                         break;
                     }
-                    goal=scent;
-                    pace=run*Lerp(.68f,1,Clamp01(Age/.78f));
+                    goal=Cabin?WindowFoot():scent;
+                    if(insideHunt)goal=HomeGoal(HouseAt(pose.feet),HouseAt(focus.transform.position),goal);
+                    // The crawler stays low, then sprints the last few metres.
+                    float speedFactor=pose.variant switch{
+                        1=>1.43f,2=>span<7?1.59f:.82f,3=>focus.Speaking||focus.Speed>3.45f?1.27f:.93f,_=>1};
+                    pace=run*speedFactor*Lerp(.68f,1,Clamp01(Age/.78f));
+                    if(insideHunt)pace=Min(pace,3.77f);
+                    if(pushing&&(goal-pose.feet).sqrMagnitude<.01f){stuck=0;pace=0;}
                     bend=.19f;look=Aim(goal-pose.feet);
                     break;
                 case Search:
@@ -103,7 +184,7 @@ namespace Alder
                        StalkerPath.Clear(pose.feet+up*.51f,scent+up*.51f)){
                         retries++;Enter(Rush);goal=scent;break;
                     }
-                    if(Age>searchLimit||clock>retreatAt||focus.Sheltered){Flee();break;}
+                    if(Age>searchLimit||clock>retreatAt||!CanHunt(focus)){Flee();break;}
                     if(stuck>.94f){Flee();break;}
                     if((pose.feet-goal).sqrMagnitude<.74f){
                         var near=scent+Radial(Pick(0,360))*Pick(2.3f,4.8f);
@@ -111,10 +192,6 @@ namespace Alder
                         path.Reset();stuck=0;
                     }
                     pace=1.27f;look=Aim(scent-pose.feet)+65*Sin(2.57f*Age);bend=.43f;break;
-                case Reach:
-                    angle=Aim(scent-pose.feet);look=angle;bend=.23f;
-                    if(Age>.98f||span<1.23f)Flee();
-                    break;
                 case Withdraw:
                     if(obscure>.69f&&Age>.69f&&Overlooked(pose.feet)){Finish();return;}
                     if(span>92){Finish();return;}
@@ -139,7 +216,7 @@ namespace Alder
             if(pace>0){
                 float speed=MoveTowards(pose.pace,pace,(pose.move==Withdraw?18:12)*dt);
                 float budget=speed*dt;
-                if(pose.move==Rush)budget=Min(budget,Max(0,span-1.61f));
+                if(pose.move==Rush&&!insideHunt&&!Cabin)budget=Min(budget,Max(0,span-Min(1.31f,reachDistance*.5f)));
                 var previous=pose.feet;
                 if(path.Advance(ref pose.feet,goal,budget,out var heading)){
                     // Someone other than the target can cross the return path.
@@ -154,7 +231,7 @@ namespace Alder
                     if(travel>.0007f)angle=Aim(heading);
                     pose.distance+=travel;
                 }
-                if(travel<dt*.19f)stuck+=dt;else stuck=0;
+                if(travel<dt*.19f&&!path.Planning)stuck+=dt;else stuck=0;
             }
             pose.pace=MoveTowards(pose.pace,travel/dt,(travel>0?24:16)*dt);
             float next=MoveTowardsAngle(pose.heading,angle,(pose.move==Withdraw?510:272)*dt);
@@ -164,11 +241,11 @@ namespace Alder
             pose.bend=MoveTowards(pose.bend,bend,.98f*dt);
         }
         void Charge(){
-            retries=0;Pursuits++;goal=scent;retreatAt=clock+rushLimit+Pick(0,3.87f);
+            retries=0;Pursuits++;goal=scent;retreatAt=clock+rushLimit+Pick(0,3.87f)+(Stage==3?5:0);
             Enter(Rush);Cue(Echo.Rush,pose.feet+up*1.87f);
         }
         void Flee(){
-            committed=false;
+            committed=false;pose.breach=0;
             Enter(Withdraw);EscapeGoal();
         }
         bool Sidestep(){
@@ -220,6 +297,7 @@ namespace Alder
             else foreach(var p in ReachPlayer.Walkers)if(Ready(p)){focus=p;Flee();break;}
         }
         void Finish(){
+            ResetRoute();strikePaid=false;pose.confined=pose.frozen=false;
             Enter(Away);focus=null;
             float cooldown=Stage==0?Pick(41,69):Stage==1?Pick(31,51):Stage==2?Pick(21,39):Pick(13.5f,26);
             waitFor=clock+(seen?cooldown:Min(cooldown,8.9f));

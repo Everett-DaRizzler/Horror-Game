@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Threading;
 using Unity.Netcode;
 using UnityEngine;
@@ -7,14 +8,14 @@ using UnityEngine;
 namespace Alder
 {
     /// <summary>
-    /// One half-duplex-style handset on each network player. Call SetTalk every
-    /// local Update with a per-session opt-in and the current push-to-talk hold.
-    /// No microphone is opened by spawning, receiving or sending test packets.
+    /// One opt-in microphone per owner. A frame is either room voice or radio.
+    /// Spawning, receiving and the synthetic test seam never open the microphone.
     /// </summary>
     [DisallowMultipleComponent, RequireComponent(typeof(AudioSource))]
     public sealed class RadioVoice : NetworkBehaviour
     {
         public const int Rate = 16000, Frame = 320; // 20 ms
+        public const float Conversational = 3f, Earshot = 18f;
         [Range(0, 1)] public float receiveLevel = .86f;
         [Range(.5f, 4)] public float inputGain = 1.65f;
         public bool Capturing => microphone != null;
@@ -23,25 +24,75 @@ namespace Alder
         public int ReceivedPackets { get; private set; }
         public int PlayedSamples => playout.Played;
         public int MissingPackets => playout.Missing;
+        public int RoomPackets { get; private set; }
+        public int RadioPackets => ReceivedPackets - RoomPackets;
+        public float VoiceLevel { get; private set; }
+        // The score on this computer responds to every audible voice.
+        public float PartnerLevel { get; private set; }
+        float mixGain = 1;
+        readonly List<ulong> audience = new List<ulong>(AlderGame.PlayerLimit - 1);
 
         readonly HandsetBuffer playout = new HandsetBuffer();
         readonly byte[] encoded = new byte[HandsetCodec.Bytes];
         readonly float[] frame = new float[Frame];
         AudioSource speaker;
+        ReachPlayer walker;
         AudioClip carrier, microphone;
         string device;
         float[] captured;
-        int readPosition, inputFrameSize, pressedFrame = -1, codecIndex = 15;
+        int readPosition, inputFrameSize, talkFrame = -1, codecIndex = 15;
         ushort serial;
-        double lastReceived, captureStart;
-        bool failed, requesting, paused;
+        double lastReceived, captureStart, gateUntil;
+        bool failed, requesting, paused, radioHeld;
 
-        bool Paired => IsSpawned && IsClient && NetworkManager && NetworkManager.IsConnectedClient &&
-            !NetworkManager.ShutdownInProgress && NetworkManager.ConnectedClientsIds.Count == 2;
+        bool InSession => IsSpawned && IsClient && NetworkManager && NetworkManager.IsConnectedClient &&
+            !NetworkManager.ShutdownInProgress && walker && walker.ReadyForVoice;
+
+        // A replica has one speaker and one decoding queue, always mixed against
+        // this computer's walker. Never pick another remote walker as the listener.
+        bool Teammate(ReachPlayer p) => p && p != walker && p.IsSpawned &&
+            p.NetworkManager == NetworkManager && p.OwnerClientId != OwnerClientId && p.ReadyForVoice;
+
+        ReachPlayer Listener()
+        {
+            if (IsOwner || !InSession) return null;
+            foreach (var p in ReachPlayer.Walkers)
+                if (Teammate(p) && p.IsOwner && p.Local && p.voice) return p;
+            return null;
+        }
+
+        // Rebuild the recipient list for each frame. A new arrival, departure,
+        // death, or split into several distant groups requires no channel reset.
+        bool Audience(bool viaRadio, out bool hasTeammate)
+        {
+            audience.Clear();
+            hasTeammate = false;
+            if (!IsOwner || !InSession) return false;
+            foreach (var p in ReachPlayer.Walkers)
+            {
+                if (!Teammate(p)) continue;
+                hasTeammate = true;
+                if (viaRadio || InRange(p)) audience.Add(p.OwnerClientId);
+            }
+            return audience.Count > 0;
+        }
+
+        // Normalised inverse distance with unity gain beside a partner and a
+        // finite, continuous fade to silence. Evaluate on both sending and hearing.
+        public static float ProximityGain(float metres)
+        {
+            if (metres <= Conversational) return 1;
+            if (!(metres < Earshot)) return 0;
+            return Conversational * (Earshot - metres) / (metres * (Earshot - Conversational));
+        }
+
+        bool InRange(ReachPlayer other) =>
+            (other.transform.position - walker.transform.position).sqrMagnitude < Earshot * Earshot;
 
         public override void OnNetworkSpawn()
         {
             base.OnNetworkSpawn();
+            walker = GetComponent<ReachPlayer>();
             speaker = GetComponent<AudioSource>();
             speaker.playOnAwake = false;
             speaker.spatialBlend = 0;
@@ -50,20 +101,29 @@ namespace Alder
             speaker.priority = 20;
             speaker.volume = receiveLevel;
             speaker.loop = true;
-            SentPackets = ReceivedPackets = 0;
+            SentPackets = ReceivedPackets = RoomPackets = 0;
+            serial = 0;
+            VoiceLevel = PartnerLevel = 0;
+            mixGain = 1;
+            lastReceived = double.NegativeInfinity;
             playout.Reset(Math.Max(1, AudioSettings.outputSampleRate));
         }
 
-        /// <summary>Call from the owning player's Update. Both conditions must be true right now.</summary>
+        /// <summary>The caller renews consent every Update. Holding the radio overrides distance.</summary>
         public void SetTalk(bool optedIn, bool held)
         {
-            if (!optedIn || !held || !isActiveAndEnabled || !IsOwner || !Paired || paused || !Application.isFocused)
+            if (!optedIn || !isActiveAndEnabled || !IsOwner || paused || !Application.isFocused)
             {
                 StopTalking();
-                Status = !optedIn ? "Mic off" : !Paired ? "Waiting for partner" : "Radio ready";
                 return;
             }
-            pressedFrame = Time.frameCount;
+            if (!Audience(held, out bool hasTeammate))
+            {
+                StopTalking();
+                Status = hasTeammate ? "Out of earshot  ·  Hold right mouse for radio" : "Waiting for teammates";
+                return;
+            }
+            talkFrame = Time.frameCount;
             if (failed || requesting) return;
             if (!microphone)
             {
@@ -74,6 +134,15 @@ namespace Alder
                 }
                 if (!OpenDevice()) return;
             }
+            if (radioHeld != held)
+            {
+                // Discard the part of a frame captured on the previous channel.
+                // A queued room conversation must never go out on the radio.
+                radioHeld = held;
+                readPosition = Math.Max(0, Microphone.GetPosition(device));
+                gateUntil = 0;
+            }
+            Status = held ? "06   /   Transmitting" : "Open mic  ·  Nearby";
             PumpDevice();
         }
 
@@ -83,7 +152,7 @@ namespace Alder
             Status = "Microphone permission";
             yield return Application.RequestUserAuthorization(UserAuthorization.Microphone);
             requesting = false;
-            // Only the next SetTalk, after checking consent, focus and hold, can open input.
+            // Only the next SetTalk can open input after rechecking consent and range.
             if (!Application.HasUserAuthorization(UserAuthorization.Microphone))
                 Fail("Microphone permission denied");
         }
@@ -105,7 +174,6 @@ namespace Alder
             readPosition = 0;
             codecIndex = 15;
             captureStart = Time.realtimeSinceStartupAsDouble;
-            Status = "Transmitting";
             return true;
         }
 
@@ -147,7 +215,13 @@ namespace Alder
                     }
                     frame[i] = Mathf.Clamp(inputGain * sum / (channels * (b - a)), -1f, 1f);
                 }
-                SendSamples(frame);
+                // Keep quiet rooms off the wire. A short hangover preserves
+                // soft endings and breaths. Explicit PTT always passes through.
+                double now = Time.realtimeSinceStartupAsDouble;
+                float energy = 0;
+                for (int i = 0; i < Frame; i++) energy += frame[i] * frame[i];
+                if (energy > Frame * .0015f * .0015f) gateUntil = now + .24;
+                if (radioHeld || now < gateUntil) SendSamples(frame, radioHeld);
                 readPosition = (readPosition + inputFrameSize) % length;
                 available -= inputFrameSize;
             }
@@ -163,7 +237,9 @@ namespace Alder
 
         public void StopTalking()
         {
-            pressedFrame = -1;
+            talkFrame = -1;
+            radioHeld = false;
+            gateUntil = 0;
             failed = false;
             if (microphone)
             {
@@ -180,32 +256,42 @@ namespace Alder
 
         // Explicit test seam for a synthetic signal. It never starts or queries the mic.
         // Calling it still requires ownership, an active partner and a full mono frame.
-        public bool SendSamples(float[] samples)
+        public bool SendSamples(float[] samples, bool viaRadio = true)
         {
-            if (samples == null || samples.Length != Frame || !isActiveAndEnabled || !IsOwner || !Paired) return false;
+            if (samples == null || samples.Length != Frame || !isActiveAndEnabled || !IsOwner ||
+                !Audience(viaRadio, out _)) return false;
             HandsetCodec.Encode(samples, encoded, ref codecIndex);
-            VoiceRpc(serial, encoded);
+            // Never broadcast nearby speech to the whole session. Netcode
+            // forwards a guest's group through the host, retaining sender ID.
+            var target = audience.Count == 1
+                ? RpcTarget.Single(audience[0], RpcTargetUse.Temp)
+                : RpcTarget.Group(audience, RpcTargetUse.Temp);
+            VoiceRpc(serial, viaRadio, encoded, target);
             serial = unchecked((ushort)(serial + 1));
             SentPackets++;
             return true;
         }
 
-        [Rpc(SendTo.NotMe, InvokePermission = RpcInvokePermission.Owner, Delivery = RpcDelivery.Unreliable)]
-        void VoiceRpc(ushort number, byte[] data, RpcParams rpc = default)
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Owner, Delivery = RpcDelivery.Unreliable)]
+        void VoiceRpc(ushort number, bool viaRadio, byte[] data, RpcParams rpc = default)
         {
-            if (!Paired || IsOwner || !isActiveAndEnabled || rpc.Receive.SenderClientId != OwnerClientId ||
+            if (IsOwner || !isActiveAndEnabled || rpc.Receive.SenderClientId != OwnerClientId ||
                 data == null || data.Length != HandsetCodec.Bytes || data[2] > 88) return;
+            var listener = Listener();
+            if (!listener || (!viaRadio && !InRange(listener))) return;
             double now = Time.realtimeSinceStartupAsDouble;
-            if (!playout.Enqueue(number, data, now - lastReceived > .35)) return;
+            if (!playout.Enqueue(number, data, now - lastReceived > .35, viaRadio)) return;
             lastReceived = now;
             ReceivedPackets++;
+            if (!viaRadio) RoomPackets++;
             if (!speaker.isPlaying)
             {
                 // The filter below synthesizes the actual audio at the device sample rate.
                 // No clip ever contains received speech.
-                if (!carrier) carrier = AudioClip.Create("Radio carrier", 2048, 1, AudioSettings.outputSampleRate, false);
+                if (!carrier) carrier = AudioClip.Create("Voice carrier", 2048, 2, AudioSettings.outputSampleRate, false);
                 speaker.clip = carrier;
-                speaker.volume = receiveLevel;
+                speaker.volume = receiveLevel * listener.voice.mixGain;
+                MixRoom(listener);
                 speaker.Play();
             }
         }
@@ -213,15 +299,65 @@ namespace Alder
         // Audio-thread callback. Only managed, bounded work, no Unity API calls.
         void OnAudioFilterRead(float[] data, int channels) => playout.Render(data, channels);
 
+        void MixRoom(ReachPlayer listener)
+        {
+            Vector3 delta = walker.transform.position - listener.transform.position;
+            float distance = delta.magnitude;
+            float gain = ProximityGain(distance);
+            float pan = Vector3.Dot(Quaternion.Euler(0, listener.Yaw, 0) * Vector3.right, delta)
+                / Mathf.Max(.65f, distance);
+            if (gain > 0 && distance > .85f && (!walker.Seated || walker.Car != listener.Car))
+            {
+                Vector3 ear = listener.transform.position + Vector3.up * (listener.Seated ? 1.13f : 1.61f);
+                Vector3 mouth = walker.transform.position + Vector3.up * (walker.Seated ? 1.1f : 1.55f);
+                if (Physics.Linecast(ear, mouth, out var hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                    && !hit.transform.IsChildOf(walker.transform) && !hit.transform.IsChildOf(listener.transform))
+                    gain *= .34f;
+            }
+            playout.SetRoom(gain, pan * .76f);
+        }
+
+        // Leave a single voice at its original level. When several people
+        // talk at once, reserve mix headroom without penalising quiet partners.
+        void UpdateMix()
+        {
+            float power = 0, speaking = 0;
+            if (InSession)
+            {
+                foreach (var p in ReachPlayer.Walkers)
+                {
+                    if (!Teammate(p) || !p.voice) continue;
+                    float level = p.voice.VoiceLevel * p.voice.receiveLevel;
+                    power += level * level;
+                    speaking += Mathf.Clamp01(level * 4f);
+                }
+            }
+            float target = 1f / Mathf.Sqrt(Mathf.Max(1f, speaking));
+            mixGain = Mathf.MoveTowards(mixGain, target, (target < mixGain ? 15 : 3) * Time.unscaledDeltaTime);
+            PartnerLevel = Mathf.Clamp01(Mathf.Sqrt(power) * mixGain);
+        }
+
         void LateUpdate()
         {
-            if (microphone && (pressedFrame != Time.frameCount || !IsOwner || !Paired || paused || !Application.isFocused))
+            if (microphone && (talkFrame != Time.frameCount || !Audience(radioHeld, out _) ||
+                paused || !Application.isFocused))
                 StopTalking();
+            if (IsOwner) UpdateMix();
             if (speaker && speaker.isPlaying)
             {
-                speaker.volume = receiveLevel;
-                if (!Paired || Time.realtimeSinceStartupAsDouble - lastReceived > .65) speaker.Stop();
+                var listener = Listener();
+                if (!listener || Time.realtimeSinceStartupAsDouble - lastReceived > .65)
+                {
+                    speaker.Stop();
+                    playout.Flush();
+                    VoiceLevel = 0;
+                    return;
+                }
+                speaker.volume = receiveLevel * listener.voice.mixGain;
+                MixRoom(listener);
+                VoiceLevel = Mathf.Max(playout.Level, VoiceLevel - Time.unscaledDeltaTime * 6f);
             }
+            else VoiceLevel = 0;
         }
 
         void OnApplicationFocus(bool focused) { if (!focused) StopTalking(); }
@@ -230,6 +366,8 @@ namespace Alder
         {
             StopTalking();
             if (speaker) speaker.Stop();
+            playout.Flush();
+            VoiceLevel = PartnerLevel = 0;
             if (!gameObject.activeInHierarchy) requesting = false;
         }
 
@@ -239,6 +377,8 @@ namespace Alder
             StopTalking();
             if (speaker) speaker.Stop();
             playout.Reset(Math.Max(1, AudioSettings.outputSampleRate));
+            VoiceLevel = PartnerLevel = 0;
+            audience.Clear();
             base.OnNetworkDespawn();
         }
 
@@ -250,6 +390,11 @@ namespace Alder
         }
     }
 
+    public sealed partial class ReachPlayer
+    {
+        // Ignore the prefab's initial position until a remote pose has actually arrived.
+        internal bool ReadyForVoice => ready && (Local || received) && isActiveAndEnabled && !Incapacitated;
+    }
 
     // Independently decodable IMA ADPCM frames. An erased packet never poisons
     // the predictor of the following packet. Three header bytes + 319 nibbles.
@@ -319,14 +464,17 @@ namespace Alder
         const int Size = RadioVoice.Frame, Slots = 16;
         readonly object gate = new object();
         readonly int[] tags = new int[Slots];
+        readonly bool[] radio = new bool[Slots];
         readonly float[][] slots = new float[Slots][];
         readonly float[] decoded = new float[Size], current = new float[Size];
         int cursor, preroll, queued, played, missing;
         ushort expected;
         float phase, step, previous, sample, dcIn, dcOut, low, low2, tail;
-        bool open, good;
+        bool open, good, handset;
+        float roomGain, roomPan, level;
         public int Played => Volatile.Read(ref played);
         public int Missing => Volatile.Read(ref missing);
+        public float Level => Volatile.Read(ref level);
 
         public HandsetBuffer()
         {
@@ -340,6 +488,19 @@ namespace Alder
             {
                 step = RadioVoice.Rate / (float)Math.Max(8000, frequency);
                 played = missing = 0;
+                Flush();
+            }
+        }
+
+        public void SetRoom(float gain, float pan)
+        {
+            lock (gate) { roomGain = gain; roomPan = pan; }
+        }
+
+        public void Flush()
+        {
+            lock (gate)
+            {
                 Clear();
                 Array.Clear(decoded, 0, Size);
                 Array.Clear(current, 0, Size);
@@ -350,13 +511,13 @@ namespace Alder
         void Clear()
         {
             for (int i = 0; i < Slots; i++) tags[i] = -1;
-            previous = sample = phase = dcIn = dcOut = low = low2 = tail = 0;
+            previous = sample = phase = dcIn = dcOut = low = low2 = tail = level = 0;
             open = good = false;
             cursor = Size;
             queued = preroll = 0;
         }
 
-        public bool Enqueue(ushort number, byte[] data, bool newBurst)
+        public bool Enqueue(ushort number, byte[] data, bool newBurst, bool viaRadio)
         {
             HandsetCodec.Decode(data, decoded);
             lock (gate)
@@ -378,6 +539,7 @@ namespace Alder
                 if (tags[index] == number) return false;
                 if (tags[index] == -1) queued++;
                 tags[index] = number;
+                radio[index] = viaRadio;
                 Array.Copy(decoded, slots[index], Size);
                 return true;
             }
@@ -393,6 +555,13 @@ namespace Alder
                 good = tags[index] == expected;
                 if (good)
                 {
+                    // Mode belongs to the packet. Late arrivals and a trigger
+                    // change cannot turn the queued end of a whisper into radio.
+                    if (handset != radio[index])
+                    {
+                        handset = radio[index];
+                        previous = dcIn = dcOut = low = low2 = tail = 0;
+                    }
                     Array.Copy(slots[index], current, Size);
                     tags[index] = -1;
                     queued--;
@@ -410,13 +579,17 @@ namespace Alder
             }
             else input = 0;
             cursor++;
-            // DC block and telephone-band poles are calibrated for the 16 kHz stream,
-            // independent of the headset output rate. Soft limiting protects loud calls.
-            dcOut = .895f * (dcOut + input - dcIn);
+            // Keep the direct voice full-band. The handset retains its narrower
+            // telephone response. Both filters run on the 16 kHz speech clock.
+            dcOut = (handset ? .895f : .978f) * (dcOut + input - dcIn);
             dcIn = input;
-            low += .695f * (dcOut - low);
-            low2 += .695f * (low - low2);
-            float result = low2 * 1.78f;
+            float result = dcOut * 1.45f;
+            if (handset)
+            {
+                low += .695f * (dcOut - low);
+                low2 += .695f * (low - low2);
+                result = low2 * 1.78f;
+            }
             tail = result / (1f + Math.Abs(result));
             return tail;
         }
@@ -426,7 +599,10 @@ namespace Alder
             if (channels <= 0) return;
             lock (gate)
             {
-                if (!open) { Array.Clear(output, 0, output.Length); return; }
+                if (!open) { Array.Clear(output, 0, output.Length); level = 0; return; }
+                float peak = 0;
+                float left = roomGain * (float)Math.Sqrt(1f - roomPan);
+                float right = roomGain * (float)Math.Sqrt(1f + roomPan);
                 for (int i = 0; i < output.Length; i += channels)
                 {
                     phase += step;
@@ -437,8 +613,16 @@ namespace Alder
                         phase -= 1f;
                     }
                     float value = previous + (sample - previous) * phase;
-                    for (int ch = 0; ch < channels; ch++) output[i + ch] = value;
+                    float mono = handset ? value : value * roomGain;
+                    peak = Math.Max(peak, Math.Abs(mono));
+                    if (channels == 2 && !handset)
+                    {
+                        output[i] = value * left;
+                        output[i + 1] = value * right;
+                    }
+                    else for (int ch = 0; ch < channels; ch++) output[i + ch] = mono;
                 }
+                level = Math.Min(1f, Math.Max(0f, peak - .004f) * 5f);
             }
         }
     }

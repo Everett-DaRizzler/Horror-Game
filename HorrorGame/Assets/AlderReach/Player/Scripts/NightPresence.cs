@@ -54,15 +54,20 @@ namespace Alder
         bool Host=>!game.Session||game.Session.IsServer;
         static Vector3 Eyes(ReachPlayer p)=>p.transform.position+up*1.68f;
         static Vector3 Sight(ReachPlayer p)=>Quaternion.Euler(p.Pitch,p.Yaw,0)*Vector3.forward;
-        float Height=>2.51f-1.18f*pose.bend;
+        float Height=>pose.variant==2?.86f:pose.confined?1.62f:2.51f-1.18f*pose.bend;
 
-        void Awake(){view=GetComponent<Camera>();game=GetComponent<AlderGame>();story=GetComponent<NightShift>();}
+        void Awake(){view=GetComponent<Camera>();game=GetComponent<AlderGame>();story=GetComponent<NightShift>();
+            ReadHomes();ReadCars();
+            actors=Apparition.Expand(actors);
+        }
+        void OnDestroy(){ReleaseGlass();}
         void OnDisable(){if(active)active.gameObject.SetActive(false);active=null;}
         void NewRound(){
             OnDisable();path.Reset();
             runId=story.Round;
             roll=new System.Random(sequenceSeed!=0?sequenceSeed:unchecked(Environment.TickCount*17+runId));
             pose=default;focus=null;seen=committed=false;
+            ResetRoute();rattleUntil=0;traps=0;nextTrap=0;lastChoice=-1;choice=0;strikePaid=false;
             Appearances=Pursuits=Frights=Reveals=doors=token=Stage=0;
             stale=beaten=Pressure=lastReport=due=0;
             waitFor=firstShape*60+Pick(-2.3f,5.8f);
@@ -73,7 +78,7 @@ namespace Alder
         }
         void LateUpdate()=>AdvanceWorld(story.Clock,Min(.084f,Time.deltaTime));
         void AdvanceWorld(float currentTime,float dt){
-            if(!game.Local||!story||actors==null||actors.Length!=2)return;
+            if(!game.Local||!story||actors==null||actors.Length!=4)return;
             if(runId!=story.Round)NewRound();
             if(game.Surveying){
                 if(active)active.gameObject.SetActive(false);return;
@@ -92,9 +97,9 @@ namespace Alder
             Pressure=Max(Clamp01(clock/(climax*60)),Min(.965f,clues/14f));
             if(Host){
                 if(increased&&roll!=null)waitFor=Min(waitFor,clock+Pick(7.2f,13.7f));
-                if(story.Ending){pose=default;focus=null;}
+                if(story.Ending){pose=new EncounterFrame{broken=pose.broken};focus=null;}
                 else Tick(dt);
-                if(game.hostBody&&(!pose.Visible||clock-lastReport>=.055f||game.hostBody.Presence.move!=pose.move)){
+                if(game.hostBody&&(!pose.Visible||clock-lastReport>=.055f||game.hostBody.Presence.move!=pose.move||game.hostBody.Presence.frozen!=pose.frozen||game.hostBody.Presence.sounded!=pose.sounded)){
                     lastReport=clock;
                     if(!game.hostBody.Presence.Equals(pose))game.hostBody.Share(pose);
                 }
@@ -102,6 +107,7 @@ namespace Alder
             if(view&&view.enabled)Present(dt);
         }
         void Present(float dt){
+            Glazing(pose.broken);
             if(!pose.Visible||story.Ending){
                 if(active)active.gameObject.SetActive(false);
                 active=null;return;
@@ -114,18 +120,21 @@ namespace Alder
                 if(active&&active!=a)active.gameObject.SetActive(false);
                 active=a;token=pose.serial;
             }
-            float t=Host||snap?1:1-Exp(-21*dt);
+            float t=Host||snap||pose.frozen?1:1-Exp(-21*dt);
             shown=Vector3.Lerp(shown,pose.feet,t);
             yaw=LerpAngle(yaw,pose.heading,t);
             a.transform.SetPositionAndRotation(shown,Quaternion.Euler(0,yaw,0));
             if(!a.gameObject.activeSelf)a.gameObject.SetActive(true);
             float extension=pose.move!=Reach?0:SmoothStep(0,1,Age/.218f)*(1-SmoothStep(0,1,(Age-.274f)/.6f));
+            a.SetRestraint(pose.frozen,pose.confined);
             a.Pose(clock,pose.distance,pose.pace,pose.lean,pose.attention,pose.bend,extension);
+            if(pose.breach>0)a.EnterWindow(pose.breach,pose.seatEye);
         }
         void Cue(Echo sound,Vector3 where){
-            if(!Host||clock-pose.sounded<1.1f&&sound!=Echo.Clutch)return;
+            bool urgent=sound==Echo.Clutch||sound==Echo.Death||sound==Echo.DoorShock||sound==Echo.Window||sound==Echo.Rush;
+            if(!Host||!urgent&&clock-pose.sounded<1.1f)return;
             pose.sound=sound;pose.soundAt=where;pose.sounded=clock;
-            if(sound==Echo.Clutch||sound==Echo.Bough||sound==Echo.Glass||sound==Echo.Lock)Frights++;
+            if(sound==Echo.Clutch||sound==Echo.Window||sound==Echo.DoorShock||sound==Echo.Bough||sound==Echo.Glass||sound==Echo.Lock)Frights++;
         }
         void Enter(Bearing mode){
             pose.move=mode;pose.began=clock;path.Reset();stuck=0;
