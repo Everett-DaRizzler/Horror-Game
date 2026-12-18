@@ -19,6 +19,9 @@ namespace Alder
         public float alertRange=27,sideHearing=11,lostAfter=2.3f;
         public float run=6.24f,flee=7.19f,reachDistance=2.43f;
         public float rushLimit=10,searchLimit=4.9f,shelterGrace=4;
+        [Header("Continuous pursuit")]
+        [Min(30)] public float pursuitSeconds=78;
+        [Min(4)] public float trailMemory=14;
         [Tooltip("Use zero to vary the order on each new round.")]
         public int sequenceSeed;
         public EncounterFrame Current=>pose;
@@ -28,6 +31,7 @@ namespace Alder
         public int Pursuits{get;private set;}
         public int Frights{get;private set;}
         public bool InPursuit=>pose.move==Rush||pose.move==Reach;
+        public bool Threatens(ReachPlayer player)=>pose.Targets(player)&&!player.Incapacitated&&(InPursuit||pose.move==Search);
         public float Step=>active?active.FootPhase:0;
         public int Reveals{get;private set;}
 
@@ -57,13 +61,13 @@ namespace Alder
         float Height=>pose.variant==2?.86f:pose.confined?1.62f:2.51f-1.18f*pose.bend;
 
         void Awake(){view=GetComponent<Camera>();game=GetComponent<AlderGame>();story=GetComponent<NightShift>();
-            ReadHomes();ReadCars();
+            ReadHomes();ReadCars();ReadEntries();
             actors=Apparition.Expand(actors);
         }
-        void OnDestroy(){ReleaseGlass();}
+        void OnDestroy(){ReleaseGlass();ReleaseSashes();}
         void OnDisable(){if(active)active.gameObject.SetActive(false);active=null;}
         void NewRound(){
-            OnDisable();path.Reset();
+            OnDisable();path.Reset();ReleaseSashes();
             runId=story.Round;
             roll=new System.Random(sequenceSeed!=0?sequenceSeed:unchecked(Environment.TickCount*17+runId));
             pose=default;focus=null;seen=committed=false;
@@ -97,13 +101,19 @@ namespace Alder
             Pressure=Max(Clamp01(clock/(climax*60)),Min(.965f,clues/14f));
             if(Host){
                 if(increased&&roll!=null)waitFor=Min(waitFor,clock+Pick(7.2f,13.7f));
-                if(story.Ending){pose=new EncounterFrame{broken=pose.broken};focus=null;}
+                if(story.Ending){pose=new EncounterFrame{broken=pose.broken,panes=pose.panes};focus=null;}
                 else Tick(dt);
-                if(game.hostBody&&(!pose.Visible||clock-lastReport>=.055f||game.hostBody.Presence.move!=pose.move||game.hostBody.Presence.frozen!=pose.frozen||game.hostBody.Presence.sounded!=pose.sounded)){
+                pose.stage=(byte)Stage;pose.pressure=(byte)RoundToInt(Pressure*255);
+                pose.target=committed&&Ready(focus)&&!strikePaid?(focus.IsSpawned?focus.OwnerClientId+1:1UL):0;
+                if(game.hostBody&&(!pose.Visible||clock-lastReport>=.055f||game.hostBody.Presence.target!=pose.target||game.hostBody.Presence.move!=pose.move||game.hostBody.Presence.frozen!=pose.frozen||game.hostBody.Presence.sounded!=pose.sounded)){
                     lastReport=clock;
                     if(!game.hostBody.Presence.Equals(pose))game.hostBody.Share(pose);
                 }
-            }else pose=game.hostBody?game.hostBody.Presence:default;
+            }else{
+                pose=game.hostBody?game.hostBody.Presence:default;
+                Stage=pose.stage;Pressure=pose.pressure/255f;
+            }
+            UpdateSashes(pose.panes);
             if(view&&view.enabled)Present(dt);
         }
         void Present(float dt){

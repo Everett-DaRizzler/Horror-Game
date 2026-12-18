@@ -14683,7 +14683,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -25048,7 +25048,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -52502,7 +52502,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -175458,7 +175458,7 @@ MonoBehaviour:
   dropsPerSecond: 16800
   collisionLayers:
     serializedVersion: 2
-    m_Bits: 4294967291
+    m_Bits: 51
 --- !u!114 &182407734
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -180582,9 +180582,9 @@ MonoBehaviour:
   - {fileID: 764585303}
   - {fileID: 1514141873}
   firstShape: 0.32
-  signs: 2.8
-  hunt: 11
-  climax: 19
+  signs: 1
+  hunt: 3
+  climax: 5
   peripheralMin: 34
   peripheralMax: 61
   alertRange: 27
@@ -211285,7 +211285,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: 0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -220598,7 +220598,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -303538,7 +303538,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -332224,7 +332224,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -372127,7 +372127,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -393367,7 +393367,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -397655,7 +397655,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: 0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -427712,7 +427712,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -528606,7 +528606,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -539540,7 +539540,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -598067,7 +598067,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: 0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -598339,7 +598339,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: 0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -651228,7 +651228,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -651826,7 +651826,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -830209,7 +830209,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -830278,7 +830278,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -872152,7 +872152,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -940070,7 +940070,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -970941,7 +970941,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -983641,7 +983641,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -1010903,7 +1010903,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -1041636,7 +1041636,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -1042684,7 +1042684,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -1048124,7 +1048124,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -1160548,7 +1160548,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -1190630,7 +1190630,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -1373620,7 +1373620,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -1376192,7 +1376192,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -1385988,7 +1385988,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: 0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -1399156,7 +1399156,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -1422021,7 +1422021,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -1521660,7 +1521660,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: 0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -1554732,7 +1554732,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -1563558,7 +1563558,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -1565601,7 +1565601,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -1587511,7 +1587511,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: 0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -1616778,7 +1616778,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -1740056,7 +1740056,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: 0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -1779995,7 +1779995,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -1859177,7 +1859177,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -1881243,7 +1881243,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -1977808,7 +1977808,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -2005537,7 +2005537,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -2064068,7 +2064068,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}
@@ -2089895,7 +2089895,7 @@ MonoBehaviour:
     invertFade: 0
     distanceFadeStart: 156
     distanceFadeEnd: 196
-    textureOffset: {x: 0, y: 0, z: 0}
+    textureOffset: {x: -0, y: -0, z: -0}
     falloffMode: 0
     maskMode: 0
     materialMask: {fileID: 0}

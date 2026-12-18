@@ -58,6 +58,12 @@ The user approved Unity Relay so players on separate home networks can join by c
 
 Each session uses one transport mode. Direct LAN retains protocol 11 and UDP port 7777. Solo and LAN do not require a Relay allocation. See [Online co-op](Player.md#online-co-op) and [multiplayer requirements](../GameRequirements.md#6-multiplayer).
 
+## December 17, 2026 • Red Signal
+
+The user requested continuing pursuits through shelters, a distinct kill for each victim, a subtle proximity pulse, stronger visual and musical cues and one flare per player. The implementation extends the existing host simulation and requires protocol 12 on LAN and Relay. Each encounter carries a stable target, stage and window damage mask. The host supplies the caught player's attacker and recovery time together. This lets the victim see and hear the correct form while the shared creature changes targets.
+
+A walker owns one cartridge for the life of its connection. The host checks selection, ownership, aim and ammunition and sweeps the initial arc. Clients reconstruct it from time, origin, velocity and impact. This bounds bandwidth and allows late joins. Moving a door after the shot cannot change that path. Night lighting, the atmospheric shader and clip mixing are local presentation. The scene and package dependencies remain unchanged.
+
 ## Decision record template
 For each significant decision, add:
 - ID and date

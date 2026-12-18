@@ -78,7 +78,7 @@ namespace Alder
             weather.sun.intensity=weather.stormLux*Pow(1.34f*sunLux/weather.stormLux,Darkness);
             var player=session?session.Local:null;
             bool inside=player&&!player.Seated&&player.InHouse;
-            roomEV=MoveTowards(roomEV,inside?(player.Lamp?.16f:.48f):0f,Time.deltaTime*1.22f);
+            roomEV=MoveTowards(roomEV,inside?(player.BeamOn?.16f:.48f):0f,Time.deltaTime*1.22f);
             exposure.fixedExposure.value=baseEV+(exposureDrop-.16f)*Darkness+roomEV;
             int stage=RoundToInt(Darkness*72);
             if(stage==skyStep)return;

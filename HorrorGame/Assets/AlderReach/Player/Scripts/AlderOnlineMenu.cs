@@ -321,7 +321,7 @@ namespace Alder
                 Fill(new Rect(28,312,536,1),Edge);
                 Binding(28,328,"WASD","Walk");Binding(212,328,"Shift","Sprint");Binding(396,328,"Space","Jump");
                 Binding(28,360,"F","Flashlight");Binding(212,360,"M","Map");Binding(396,360,"E","Interact");
-                if(inquiry)GUI.Label(new Rect(29,391,533,25),"J   /   Filed papers          M then Tab   /   Street directory",small);
+                if(inquiry)GUI.Label(new Rect(29,391,533,25),"Scroll   /   Switch light or flare      Left click   /   Fire      J   /   Papers",small);
                 if(Busy)GUI.Label(ResumeButton,leaving?"Returning to solo…":"Waiting for connection…",small);
                 else CommandBox(ResumeButton,"Resume","ESC",true);
             }

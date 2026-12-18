@@ -27,6 +27,7 @@ namespace Alder
         public bool Grounded => grounded;
         public float Speed => motion.magnitude;
         public bool Lamp => lamp;
+        public bool BeamOn => lamp&&!FlareSelected&&!Incapacitated;
         public bool Speaking => speaking;
         public Vector2 Travel => motion;
         public float Vertical => up;
@@ -194,7 +195,8 @@ namespace Alder
         void Animate(float dt)
         {
             draw=MoveTowards(draw,speaking?1:0,dt/.91f);
-            body.torchRaised=lamp;
+            UpdateSignal(dt);
+            body.torchRaised=lamp||FlareSelected;
             body.seated=Seated;body.lookYaw=DeltaAngle(Heading,yaw);
             body.Pose(motion,grounded,up,pitch,draw,effort,Local&&!review,dt,WaterDepth);
             fingers.SetBlendShapeWeight(0,100*body.leftGrip);
@@ -222,7 +224,7 @@ namespace Alder
                 }
             }
             if(Incapacitated)body.Slump(Collapse);
-            beam.enabled=lamp&&!Incapacitated&&(!game||!game.Surveying);
+            beam.enabled=BeamOn&&(!game||!game.Surveying);
             lens.enabled=beam.enabled;
             if(game&&game.inquiry)AimBeam(dt);
             foley.Tick(effort,motion.magnitude,grounded,body.leftStep,body.rightStep,Local,dt,WaterDepth);

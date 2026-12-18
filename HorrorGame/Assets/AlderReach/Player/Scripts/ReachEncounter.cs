@@ -13,9 +13,13 @@ namespace Alder
     {
         public Bearing move;
         public int serial;
-        public byte variant;
+        public byte variant,stage,pressure;
         public bool frozen,confined;
         public uint broken;
+        // Zero means no target. Host and solo use one, and each guest has
+        // its own network owner id plus one. Keep the identity across clients.
+        public ulong target,panes;
+        public bool Targets(ReachPlayer player)=>target!=0&&player&&target==(player.IsSpawned?player.OwnerClientId+1:1UL);
         public float breach;
         public Vector3 seatEye;
         public Vector3 feet;
@@ -24,13 +28,14 @@ namespace Alder
         public Vector3 soundAt;
         public float sounded;
         public bool Visible=>move!=Bearing.Away;
-        public bool Equals(EncounterFrame b)=>move==b.move&&serial==b.serial&&variant==b.variant&&frozen==b.frozen&&confined==b.confined&&
-            broken==b.broken&&breach==b.breach&&seatEye.Equals(b.seatEye)&&feet.Equals(b.feet)&&heading==b.heading&&lean==b.lean&&attention==b.attention&&
+        public bool Equals(EncounterFrame b)=>move==b.move&&serial==b.serial&&variant==b.variant&&stage==b.stage&&pressure==b.pressure&&frozen==b.frozen&&confined==b.confined&&
+            target==b.target&&panes==b.panes&&broken==b.broken&&breach==b.breach&&seatEye.Equals(b.seatEye)&&feet.Equals(b.feet)&&heading==b.heading&&lean==b.lean&&attention==b.attention&&
             pace==b.pace&&distance==b.distance&&bend==b.bend&&began==b.began&&
             sound==b.sound&&soundAt.Equals(b.soundAt)&&sounded==b.sounded;
         public void NetworkSerialize<T>(BufferSerializer<T> s) where T:IReaderWriter{
-            s.SerializeValue(ref move);s.SerializeValue(ref serial);s.SerializeValue(ref variant);
+            s.SerializeValue(ref move);s.SerializeValue(ref serial);s.SerializeValue(ref variant);s.SerializeValue(ref stage);s.SerializeValue(ref pressure);
             s.SerializeValue(ref frozen);s.SerializeValue(ref confined);
+            s.SerializeValue(ref target);s.SerializeValue(ref panes);
             s.SerializeValue(ref broken);s.SerializeValue(ref breach);s.SerializeValue(ref seatEye);
             s.SerializeValue(ref feet);s.SerializeValue(ref heading);s.SerializeValue(ref lean);
             s.SerializeValue(ref attention);s.SerializeValue(ref pace);s.SerializeValue(ref distance);

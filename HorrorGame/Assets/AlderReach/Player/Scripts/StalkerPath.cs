@@ -26,6 +26,7 @@ namespace Alder
             public readonly RiverFlow[] water=UnityEngine.Object.FindObjectsByType<RiverFlow>();
             public readonly WoodInventory wood;
             public Collider market;
+            public readonly HashSet<Transform> civic=new HashSet<Transform>();
             public readonly Dictionary<Collider,bool> grades=new Dictionary<Collider,bool>();
             public readonly RaycastHit[] hits=new RaycastHit[24];
             public readonly Collider[] contacts=new Collider[24];
@@ -42,12 +43,27 @@ namespace Alder
         // Only the house being entered supplies its deck and steps. A shorter
         // capsule fits below its lintels. Field probes stay strictly outdoors.
         Transform dwelling;
-        public void RouteThrough(Transform home){
+        public void RouteThrough(Transform home,bool civic=false){
+            if(civic&&home){Prepare();map.civic.Add(home);}
             if(home==dwelling)return;
             dwelling=home;Reset();
         }
         static bool Landing(Collider c,Transform home,float y){
-            return home&&c.transform==home&&y<=home.position.y+.43f&&y>=home.position.y-.13f;
+            if(!home)return false;
+            float rise=y-home.position.y;
+            // The municipal sites use combined meshes for exterior walk,
+            // sill and interior slab. Only admit their walkable elevation band.
+            if(map.civic.Contains(home))return rise>=-.84f&&rise<=.17f;
+            return c.transform==home&&rise<=.43f&&rise>=-.13f;
+        }
+        public static bool VaultClear(Vector3 start,Vector3 end,Collider facade){
+            Prepare();
+            var dir=end-start;
+            int count=Physics.CapsuleCastNonAlloc(start+Vector3.up*.31f,start+Vector3.up*.94f,.29f,
+                dir.normalized,map.hits,dir.magnitude,Layers,Ignore);
+            if(count==map.hits.Length||Timber(start,end,.3f,1.24f))return false;
+            for(int i=0;i<count;i++)if(map.hits[i].collider!=facade&&Solid(map.hits[i].collider))return false;
+            return true;
         }
         public static bool IndoorFooting(Transform home,Vector3 start,out Vector3 feet){
             Prepare();
@@ -343,7 +359,7 @@ namespace Alder
 
         void Search()
         {
-            int limit=careful?PerCall/2:PerCall;
+            int limit=dwelling?(careful?6:12):(careful?PerCall/2:PerCall);
             for(int n=0;n<limit;n++){
                 int pick=0;
                 for(int i=1;i<frontier;i++)

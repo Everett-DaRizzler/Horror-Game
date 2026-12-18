@@ -52,19 +52,28 @@ namespace Alder
             var pos=pose.feet+up*Height;
             var away=target-pos;
             range=away.magnitude;
-            if(range>alertRange+14)return false;
-            bool casting=p.Lamp&&Vector3.Dot(Sight(p),-away.normalized)>.898f;
+            bool tracking=committed&&(pose.move==Rush||pose.move==Search||pose.move==Reach);
+            if(range>(tracking?68:alertRange+14))return false;
+            bool casting=p.BeamOn&&Vector3.Dot(Sight(p),-away.normalized)>.898f;
             float hearing=(p.Speaking?14:p.Speed>3.45f?sideHearing:p.Speed>.6f?6.3f:1.9f);
-            float vision=casting?alertRange+14:p.Lamp?alertRange+3:alertRange;
+            float vision=casting?alertRange+14:p.BeamOn?alertRange+3:alertRange;
             bool facing=Abs(DeltaAngle(pose.heading+pose.attention,Aim(away)))<73;
             // The reed-eared one is nearly blind. Sprinting, a radio or
             // rattling a latch can draw it from much farther than a quiet walk.
+            if(tracking&&p==focus){
+                // Running and radio calls carry past trees and around corners.
+                // A motionless, dark player behind cover leaves no fresh trail.
+                float hearingRange=p.Speaking?64:p.Speed>3.45f?55:p.Speed>.6f?19:0;
+                bool latch=clock<rattleUntil&&range<32&&(target-rattle).sqrMagnitude<32;
+                if(range<hearingRange||latch)return true;
+                if(pose.variant!=3)vision=Max(vision,52);
+            }
             if(pose.variant==3){
                 float audible=p.Speaking?36:p.Speed>3.45f?29:p.Speed>.5f?13:4.8f;
                 bool latch=clock<rattleUntil&&range<21&&(target-rattle).sqrMagnitude<22;
                 if(!latch&&range>=audible&&!(casting&&range<10))return false;
             }else if(!(range<hearing||casting||facing&&range<vision))return false;
-            if(Stage==3&&p.Seated&&range<6)return true;
+            if((Stage==3||tracking)&&p.Seated&&range<6)return true;
             if(!StalkerPath.Clear(pos,target)&&!StalkerPath.Clear(pos,target-up*.51f))return false;
             lit=casting;
             return true;
@@ -190,7 +199,7 @@ namespace Alder
             pose.serial=++Appearances;pose.variant=DrawShape();
             pose.heading=Aim(edge-start);pose.feet=start;pose.bend=fixedEvent?.18f:Pick(.38f,.74f);
             pose.attention=pose.pace=pose.distance=pose.lean=0;
-            goal=edge;
+            goal=edge;scent=p.transform.position;
             stale=clock;obscure=beaten=peep=0;
             arrival=Pick(1.42f,3.48f);beforeContact=clock+1.22f;
             Enter(Cross);

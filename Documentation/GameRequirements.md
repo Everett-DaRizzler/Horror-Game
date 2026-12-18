@@ -48,7 +48,8 @@ The desired emotional arc is:
 - Some encounters should use autonomous AI behavior.
 - Combine authored encounters and AI-driven behavior without making the distinction obvious to players.
 - Selected encounters may include jumpscares or chases. Include distinct threats, with one that stops while watched by any player.
-- Through the hunt, homes and occupied cars protect the players. At the climax every form can pursue into either shelter and ambush someone opening a room. A lethal catch returns only the victim to the start with papers and clues intact.
+- Once a chase starts, let it continue for hundreds of metres, through doors, breakable windows and occupied cars. At the climax a room opening can also trigger an ambush. A kill brings the attacker into the victim’s view with a sharp, loud accent. Only the victim returns to the start with clues intact. The attacker can continue after teammates.
+- Bring out the wet silhouettes against the dark and add tonal variation to the moving storm clouds. Raise the approach sounds. Give the target a subtle heartbeat that builds with proximity. Add ominous music with sharp upper notes and deep bass.
 - Keep the night dark with a small lift outdoors and deep shadows in unlit homes. Keep the existing score, rotate additional themes and mark hunts, pursuits, scares and death with sound.
 - The creature AI must be configurable and documented, with clear states, transitions, perception rules, navigation, search behavior, and recovery.
 - Avoid omniscient AI, unfair teleportation, and repetitive detection-radius attacks unless a specific scripted sequence is approved.
@@ -59,12 +60,13 @@ Current approved direction:
 - Single-player and co-op for two to five players.
 - Flashlight can be switched on and off.
 - Flashlight battery does not deplete.
+- Scroll to exchange the flashlight for a one-shot flare gun. Left click fires along the view. Give every player a bright red signal, a visible streak at long range and illumination on impact.
 - Walk at 2.1875 m/s on clear, level ground. Hold Shift to run at 5.8125 m/s without stamina depletion. Keep jumping, water resistance and movement-responsive breathing. No health bar.
 - Places to hide.
 - Players can enter furnished homes, public buildings and parked cars. Pressing E opens and closes hinged doors, operates room switches, and enters or leaves front seats. Some houses and vehicles start locked.
 - Players cannot lock or barricade doors under the current design.
 - Nearby partners can talk hands-free after enabling their microphones. Speech fades with separation and cuts out at distance.
-- Walkie-talkies for longer-range communication. Hold right mouse to draw from the left rear jeans pocket and speak into the radio with the left hand. Keep the flashlight in the right hand.
+- Walkie-talkies for longer-range communication. Hold right mouse to draw from the left rear jeans pocket and speak into the radio with the left hand. Keep the flashlight or signal pistol in the right hand.
 - M opens the town and surroundings map. F switches the flashlight, Space jumps and E interacts.
 - No weapons.
 - No player-specific hallucinations or events where one co-op player sees a different world event from the others.

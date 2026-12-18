@@ -139,7 +139,7 @@ namespace Alder
                 if(id==Tracing && answer!=ReadOnly &&
                    Vector3.Dot(direction.normalized,Quaternion.Euler(actor.Pitch,actor.Yaw,0)*Vector3.forward)<.91f)return false;
             }
-            next.Record(id,answer,Pattern,actor.Lamp);
+            next.Record(id,answer,Pattern,actor.BeamOn);
             if(next.Ending!=0)next.closedAt=Clock;
             return !Progress.Equals(next);
         }
@@ -196,7 +196,7 @@ namespace Alder
             }
             if(!Progress.CanUse(i)){Response=Missing(i);return;}
             if((i==TallySlot||i==ShelterSignal)&&Answer==0){Dismiss();return;}
-            var check=Progress;check.Record(i,Answer,Pattern,game.Local.Lamp);
+            var check=Progress;check.Record(i,Answer,Pattern,game.Local.BeamOn);
             if(!check.Done(i)){Response=Wrong(i);return;}
             game.Local.File(i,Answer);
             if(PageId!=Count&&!Progress.Done(i))Checking();

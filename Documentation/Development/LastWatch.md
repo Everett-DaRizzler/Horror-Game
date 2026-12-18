@@ -4,7 +4,7 @@ December 17, 2026 · Alder Reach · Unity 6000.7.0f1 · original LAN protocol 10
 
 ## Playing together
 
-The current [LAN update for up to five players](Player.md#up-to-five-players-on-a-trusted-local-network) includes this milestone. Use the five-player package on each older copy. It replaces protocol 10 with protocol 11.
+This page records the original release. [Red Signal](RedSignal.md) supersedes its shelter protection, pursuit, death and networking rules. Use the [current package and setup guide](Player.md#set-up-co-op) on every computer.
 
 Each person who wants to transmit presses **F2**, turns on **Microphone** with **V** and closes the menu. Use headphones. Nearby speech is automatic while the game has focus. In open air the level is full at 3 m, 40% at 6 m, 4% at 15 m and silent at 18 m or beyond. The sound follows the speaker's position. Obstacles can reduce the level. Hold **right mouse** to use the radio at any distance, including next to each other. Releasing it restores proximity chat. Close conversation remains possible with a paper or map open. The session menu, loss of focus, death and leaving the session stop capture. Leaving clears microphone consent.
 

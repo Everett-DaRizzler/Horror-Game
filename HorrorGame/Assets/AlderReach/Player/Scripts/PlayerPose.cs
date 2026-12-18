@@ -13,6 +13,9 @@ namespace Alder
         public Transform[] joints;
         public Transform torch, radio;
         public bool torchRaised = true;
+        [System.NonSerialized] public bool signalGrip;
+        [System.NonSerialized] public float signalDip, signalKick;
+        float signalObstruction;
         [System.NonSerialized] public bool seated;
         [System.NonSerialized] public float lookYaw;
         float raised;
@@ -444,7 +447,24 @@ namespace Alder
             Vector3 handle = eye + view * new Vector3(
                 .211f + .009f * sway - .013f * turn, -.171f + pulse -
                 dip * (.006f + run * .011f) - shock * .025f, .368f + .014f * swing);
-            if (seated) handle = eye + new Vector3(.165f, -.195f + pulse, .20f);
+            if (signalGrip)
+            {
+                // Keep the sight line clear. Fold in against walls.
+                var originWS = rig.TransformPoint(eye);
+                var reach = World(view) * new Vector3(.167f, -.119f, .539f);
+                float obstructed = 0f;
+                if (Physics.SphereCast(originWS, .035f, reach.normalized, out var hit, .633f,
+                        Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) &&
+                    !hit.collider.transform.IsChildOf(ownRoot))
+                    obstructed = 1f - Smooth(.19f, .625f, hit.distance);
+                signalObstruction = Mathf.Max(obstructed, signalObstruction - Time.deltaTime * 4.9f);
+                handle = eye + view * new Vector3(.167f + sway * .008f - .014f * turn,
+                    -.172f + pulse - dip * (.004f + run * .008f) - .012f * shock - .142f * signalObstruction,
+                    .369f + .009f * swing - .142f * signalObstruction - .059f * signalKick);
+                if (seated) handle = eye + view * new Vector3(.112f, -.171f + pulse, .281f);
+            }
+            else if (seated) handle = eye + new Vector3(.165f, -.195f + pulse, .20f);
+            if (signalDip > .001f) handle += view * new Vector3(.039f, -.149f, -.066f) * signalDip;
             if (!seated && pitch > 25f)
             {
                 float down = Smooth(25, 84, pitch);
@@ -453,6 +473,10 @@ namespace Alder
             }
             Quaternion aim = Quaternion.LookRotation(eye + view * Vector3.forward * 5f - handle,
                 view * Vector3.up);
+            if (signalGrip)
+                aim = view * Quaternion.Euler(-1.2f - 22f * signalKick + 41f * signalObstruction,
+                    -3.9f, 3.4f + signalKick * 4.1f);
+            aim *= Quaternion.Euler(23f * signalDip, 0f, -15f * signalDip);
             Vector3 raisedWrist = handle - aim * RGrip;
             Vector3 carryWrist = Local(right.up) + new Vector3(.106f + .023f * run,
                 -.514f + .047f * Mathf.Abs(swing) + .07f * run, .077f + swing * .143f);

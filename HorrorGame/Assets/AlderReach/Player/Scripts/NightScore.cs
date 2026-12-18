@@ -58,6 +58,7 @@ namespace Alder
             if(!view.enabled)return;
             director=GetComponent<NightPresence>();story=GetComponent<NightShift>();sound=GetComponent<Soundscape>();
             PrepareWatch();
+            PrepareSignal();
             for(int j=0;j<4;j++){
                 var s=beds[j]=Source("Two Suns / "+music[j].name,true);
                 s.clip=music[j];s.loop=j!=3;s.reverbZoneMix=0;
@@ -78,19 +79,27 @@ namespace Alder
             int offset=FloorToInt(Repeat(story.Clock+.23f,music[0].length)*music[0].frequency);
             offset=Min(offset,music[0].samples-1);
             StartWatch(start,offset);
+            StartSignal(start,offset);
             for(int j=0;j<3;j++){
                 beds[j].timeSamples=offset;beds[j].PlayScheduled(start);
             }
         }
         void OnDisable(){
-            StopWatch();
+            SilenceRound();
+        }
+        void SilenceRound(){
+            StopWatch();StopSignal();
             foreach(var v in voices)if(v)v.Stop();
             foreach(var b in beds)if(b)b.Stop();
             round=-1;
         }
         float Near(float min,float max,float value)=>1-InverseLerp(min,max,value);
         void LateUpdate(){
-            if(!story||!game.Local||!view.enabled)return;
+            if(!story||!view.enabled)return;
+            if(!game.Local){
+                if(round!=-1)SilenceRound();
+                return;
+            }
             if(round!=story.Round)ResetScore();
             float t=story.Clock,dt=Min(.15f,Time.deltaTime);
             var frame=director.Current;
@@ -101,13 +110,20 @@ namespace Alder
             if(story.Ending){
                 float elapsed=t-story.EndingAt;
                 if(elapsed>=0)Close(elapsed);
-            }else if(!game.Surveying)World(t,frame);
+            }else if(!game.Surveying&&!actor.Incapacitated)World(t,frame);
+            else if(actor.Incapacitated)lastSound=Max(lastSound,frame.sounded);
             float read=game.PausedForReading?.66f:1;
             bool down=actor.Incapacitated;
-            if(down&&!fallen&&!story.Ending)Death(t);
+            // Recovery includes the killer and the victim's own death count.
+            // The shared pose can already be chasing somebody else on receipt.
+            if(down&&actor.Deaths!=heardDeaths&&!story.Ending){
+                heardDeaths=actor.Deaths;
+                if(actor.HitAge<.85f)Death(t);
+            }
             fallen=down;
             float duck=(1-.53f*conversation)*(down?.06f:1);
             float distance=Vector3.Distance(frame.feet,transform.position);
+            Heart(t,dt,actor,frame,distance);
             // Silence is part of the arrangement. Establish the motif late,
             // leave gaps in the drone, and only score a pursuit within earshot.
             float drift=SmoothStep(0,1,InverseLerp(.24f,.72f,PerlinNoise(t*.031f,17.32f)));
@@ -131,14 +147,14 @@ namespace Alder
             Arrange(t,dt,gain,local,frame);
             if(story.Ending&&t-story.EndingAt>8&&!stopped){
                 for(int i=0;i<3;i++)beds[i].Stop();
-                StopWatch();stopped=true;
+                StopWatch();StopSignal();stopped=true;
             }
             // Position the tails in the valley even while walking.
             for(int j=0;j<voices.Length;j++)
                 if(voices[j].isPlaying)voices[j].transform.position=origins[j];
         }
-        // All three background compositions are 21 bars at 70 BPM. The shorter
-        // hunt ostinato is seven bars. No music transport restarts at a reveal.
+        // Six 21-bar movements run in step at 70 BPM. The shorter hunt ostinato
+        // is seven bars, so it also returns to the downbeat at each handoff.
         readonly AudioSource[] underscoring=new AudioSource[3];
         readonly AudioSource[] accents=new AudioSource[3];
         readonly AudioClip[] calls=new AudioClip[4];
@@ -180,21 +196,102 @@ namespace Alder
                 s.PlayScheduled(start);
             }
         }
-        // Constant-power transitions during the last two and a half bars.
-        static Vector3 Rotation(float t){
-            float cycle=Repeat(t,216f);
-            int section=FloorToInt(cycle/72f);
-            float fade=SmoothStep(0,1,InverseLerp(72f-60f/7f,72f,cycle-section*72f))*PI*.5f;
-            float a=Max(0,Cos(fade)),b=Max(0,Sin(fade));
-            return section==0?new Vector3(a,b,0):section==1?new Vector3(0,a,b):new Vector3(b,0,a);
+        public float HeartLevel {get;private set;}
+        public float HeartBpm {get;private set;}
+        public int Heartbeats {get;private set;}
+        public int KillHits {get;private set;}
+        public bool HeartTargeted {get;private set;}
+        public string CurrentTheme {get;private set;}
+
+        readonly AudioSource[] pieces=new AudioSource[3];
+        readonly AudioClip[] valves=new AudioClip[3], strikes=new AudioClip[4];
+        readonly AudioSource[] pulseSources=new AudioSource[2];
+        readonly AudioSource[] sequence=new AudioSource[6];
+        AudioSource strike;
+        float heartPhase;
+        int heardDeaths;
+        AudioClip SignalClip(string title){
+            var clip=Resources.Load<AudioClip>("RedSignal/"+title);
+            if(!clip)Debug.LogWarning("Missing Red Signal audio "+title,this);
+            return clip;
         }
+        void PrepareSignal(){
+            string[] names={"Half of a Bell","Under the Sluice","Ledger of Ice"};
+            for(int j=0;j<3;j++){
+                var s=pieces[j]=Source("Red Signal / "+names[j],true);
+                s.clip=SignalClip(names[j]);s.loop=true;s.reverbZoneMix=0;
+                valves[j]=SignalClip("Valve "+(j+1));
+            }
+            for(int j=0;j<2;j++){
+                var s=pulseSources[j]=Source("Red Signal / pulse "+j,true);
+                s.priority=44;s.reverbZoneMix=0;
+            }
+            strike=Source("Red Signal / catch",true);
+            strike.priority=21;strike.reverbZoneMix=0;
+            string[] impact={"Bite","Glaze","Maw","Friction"};
+            for(int j=0;j<4;j++)strikes[j]=SignalClip(impact[j]);
+        }
+        void StopSignal(){
+            foreach(var s in pieces)if(s){s.volume=0;s.Stop();}
+            foreach(var s in pulseSources)if(s){s.volume=0;s.Stop();}
+            if(strike)strike.Stop();
+            HeartTargeted=false;
+            HeartLevel=HeartBpm=heartPhase=0;
+        }
+        void StartSignal(double start,int offset){
+            StopSignal();
+            Heartbeats=heardDeaths=KillHits=0;
+            for(int i=0;i<3;i++){
+                var s=pieces[i];
+                var original=i==0?beds[0]:underscoring[i-1];
+                sequence[i*2]=s&&s.clip?s:beds[0];
+                sequence[i*2+1]=original&&original.clip?original:beds[0];
+                if(!s||!s.clip)continue;
+                s.timeSamples=offset%s.clip.samples;
+                s.PlayScheduled(start);
+            }
+        }
+        void Heart(float t,float dt,ReachPlayer actor,EncounterFrame f,float distance){
+            bool wanted=!story.Ending&&!game.Surveying&&!fallen&&f.Visible&&
+                (director.Threatens(actor)||f.Targets(actor)&&f.move!=Withdraw);
+            float closeness=Near(1.6f,31,distance);
+            closeness=SmoothStep(0,1,closeness);
+            float intensity=director.InPursuit&&!f.frozen?1f:.74f;
+            float level=wanted?Lerp(.047f,.169f,closeness)*intensity*scoreLevel*(1-.36f*conversation):0;
+            if(wanted&&!HeartTargeted){
+                heartPhase=1;
+                HeartLevel=level*.54f;
+            }
+            HeartTargeted=wanted;
+            HeartLevel=Lerp(HeartLevel,level,1-Exp(-dt*(wanted?6f:20f)));
+            if(HeartLevel<.0002f)HeartLevel=0;
+            HeartBpm=wanted?Lerp(69,128,closeness*intensity):0;
+            if(fallen||story.Ending)HeartLevel=0;
+            foreach(var s in pulseSources)if(s)s.volume=HeartLevel;
+            if(!wanted)return;
+            // Integrate against local frame time. A late join or a long stall
+            // must never play a burst of historical beats.
+            heartPhase+=dt*HeartBpm/60;
+            if(heartPhase<1)return;
+            heartPhase-=1;
+            var clip=valves[Heartbeats%3];
+            var src=pulseSources[Heartbeats%2];
+            if(!src||!clip)return;
+            src.clip=clip;src.pitch=.965f+.075f*closeness+.021f*Sin(Heartbeats*2.793f);
+            src.Play();Heartbeats++;
+        }
+        // Equal-power crossfade over the last two and a half bars of each movement.
         void Arrange(float t,float dt,float gain,float local,EncounterFrame f){
-            var rotation=Rotation(t);
-            if(!underscoring[0].clip||!underscoring[1].clip)rotation=Vector3.right;
-            beds[0].volume=Mix.x*rotation.x;
-            underscoring[0].volume=Mix.x*rotation.y;
-            underscoring[1].volume=Mix.x*rotation.z;
-            beds[1].volume=Mix.y*(.49f+.51f*rotation.x);
+            float cycle=Repeat(t,72*sequence.Length);
+            int section=Min(sequence.Length-1,FloorToInt(cycle/72f));
+            float blend=SmoothStep(0,1,InverseLerp(72f-60f/7f,72f,cycle-section*72f))*PI*.5f;
+            float a=Max(0,Cos(blend)),b=Max(0,Sin(blend));
+            var current=sequence[section];var next=sequence[(section+1)%sequence.Length];
+            CurrentTheme=(a>=b?current:next).clip.name;
+            foreach(var s in sequence)if(s)s.volume=0;
+            current.volume=Mix.x*(current==next?1:a);
+            if(current!=next)next.volume=Mix.x*b;
+            beds[1].volume=Mix.y*(.49f+.51f*(current==beds[0]?a:next==beds[0]?b:0));
             beds[2].volume=Mix.z;
             // Bring out a close, irregular pulse while the shape is listening
             // or tracking. Fade back under the running strings or a shock.
@@ -214,32 +311,41 @@ namespace Alder
             src.Play();Actions++;
         }
         void Signature(float t,EncounterFrame f,float distance,float level){
-            if(t-lastCall<2.4f||distance>32)return;
+            if(t-lastCall<2.4f||distance>47)return;
             lastCall=t;
             var at=f.feet+Vector3.up*(f.variant==2?.58f:1.66f);
-            Emit(calls[f.variant%calls.Length],at,level,0,31);
+            Emit(calls[f.variant%calls.Length],at,level,0,34);
         }
         void Death(float t){
             if(t-lastLoss<1.65f)return;
             lastLoss=aftershock=t;
-            Accent(loss,.69f);
+            Mix=Vector3.zero;hunting=0;
+            foreach(var s in accents)if(s)s.volume*=.06f;
+            foreach(var s in voices)if(s)s.volume*=.09f;
+            var clip=strikes[game.Local.Attacker%strikes.Length];
+            if(!clip)clip=loss;
+            if(!strike||!clip)return;
+            strike.Stop();
+            strike.clip=clip;
+            strike.volume=.96f*scoreLevel;
+            strike.Play();
+            KillHits++;Actions++;
         }
         void Hit(float t,EncounterFrame f){
             float d=Vector3.Distance(f.soundAt,transform.position);
             switch(f.sound){
                 case Echo.DoorShock:
                     Accent(surprise,.61f*Near(3,12,d));
-                    Signature(t,f,d,.45f);
+                    Signature(t,f,d,.56f);
                     if(d<10){aftershock=t;lastAccent=t;}
                     break;
                 case Echo.Window:
-                    Emit(safetyGlass,f.soundAt,.71f,1,38);
-                    Signature(t,f,d,.38f);
+                    Emit(safetyGlass,f.soundAt,.74f,1,38);
+                    Signature(t,f,d,.49f);
                     if(d<7){aftershock=t;lastAccent=t;}
                     break;
                 case Echo.Death:
-                    if(game.Local.Incapacitated)Death(t);
-                    else if(d<20)Emit(loss,f.soundAt,.41f,1,24);
+                    if(!game.Local.Incapacitated&&d<27)Emit(loss,f.soundAt,.47f,1,24);
                     break;
                 case Echo.Clutch:
                     Speak((int)Echo.Clutch,f.soundAt,.41f);
@@ -251,7 +357,7 @@ namespace Alder
                 default:
                     float volume=f.sound switch{Echo.Bracken=>.44f,Echo.Reeds=>.47f,
                         Echo.Glass=>.64f,Echo.Exhale=>.45f,Echo.Bough=>.53f,_=>.49f};
-                    Speak((int)f.sound,f.soundAt,volume,f.sound is Echo.Glass or Echo.Lock?1:0);
+                    Speak((int)f.sound,f.soundAt,volume*1.12f,f.sound is Echo.Glass or Echo.Lock?1:0);
                     break;
             }
         }
@@ -267,24 +373,28 @@ namespace Alder
             }
             if(f.frozen){lastFoot=director.Step;previous=f.move;return;}
             float distance=Vector3.Distance(f.feet,transform.position);
-            if(distance<36){
+            if(distance<49){
                 if(f.move==Rush&&previous!=Rush){
                     // The motion transition survives even if an ambush cue
                     // and the start of pursuit share a network snapshot.
                     if(t-lastAccent>.72f)Accent(pursuit,.47f*Near(8,31,distance));
-                    Signature(t,f,distance,.52f);
+                    Signature(t,f,distance,.67f);
                 }else if(director.Stage>=2&&((f.move==Shadow&&previous!=Shadow)||
                          (f.move==Search&&previous!=Search)||(f.move==Still&&previous!=Still))){
-                    Signature(t,f,distance,.32f);
+                    Signature(t,f,distance,.49f);
                 }
-                if(f.move==Withdraw&&previous!=Withdraw)Speak(Rustle,f.feet+Vector3.up,.32f);
-                if(f.move==Search&&previous!=Search&&serial%3==0)Speak(Call,f.feet+Vector3.up*2,.37f);
+                // Long pursuits need recurring direction cues, including when
+                // the opening rush started too far away to be audible.
+                if(f.move==Rush&&t-lastCall>5.2f+2.8f*Repeat(f.serial*.34f+lastCall*.27f,1))
+                    Signature(t,f,distance,.58f);
+                if(f.move==Withdraw&&previous!=Withdraw)Speak(Rustle,f.feet+Vector3.up,.41f);
+                if(f.move==Search&&previous!=Search&&serial%3==0)Speak(Call,f.feet+Vector3.up*2,.49f);
                 if(f.move is Rush or Reach || f.move==Still&&distance<18)lastSight=t;
                 int half=director.Step<.5f?0:1;
                 if(f.pace>.59f&&t>nextAllowed&&half!=(lastFoot<.5f?0:1)){
                     float weight=InverseLerp(.55f,5.9f,f.pace);
                     var point=f.feet+Quaternion.Euler(0,f.heading,0)*new Vector3(half==0?-.176f:.176f,.16f,.22f);
-                    Speak(FirstStep+facing++%3,point,Lerp(.26f,.5f,weight));
+                    Speak(FirstStep+facing++%3,point,Lerp(.36f,.62f,weight));
                     nextAllowed=t+.128f;
                 }
             }
@@ -323,9 +433,14 @@ namespace Alder
             src.transform.position=origins[n]=at;
             src.pitch=pitch>0?pitch:.94f+.113f*Repeat(lead*.382f,1);
             src.spread=spread;
+            // Extend the audible near field of footsteps and calls only. Leave
+            // the ending mechanisms at their original scale.
+            bool creature=!story.Ending&&spread<100;
+            src.minDistance=creature?5.75f:3.25f;
+            src.priority=creature?66:93;
             src.reverbZoneMix=sound?Lerp(.44f,.84f,sound.Enclosure):.52f;
-            filter[n].cutoffFrequency=closed?1240:Lerp(16400,3510,InverseLerp(2,36,d));
-            src.volume=volume*worldLevel*Near(48,72,d)*(closed?.52f:1)*(1-.38f*conversation);
+            filter[n].cutoffFrequency=closed?(creature?1840:1240):Lerp(16400,3510,InverseLerp(2,creature?47:36,d));
+            src.volume=volume*worldLevel*Near(48,72,d)*(closed?(creature?.69f:.52f):1)*(1-.38f*conversation);
             src.Play();Actions++;
         }
     }

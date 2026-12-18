@@ -106,7 +106,18 @@ namespace Alder
                     prop.SetFloat("_Smoothness",.245f);
                     prop.SetColor("_BaseColor",new Color(.031f,.026f,.022f));
                 }
-                else continue;
+                else if(!m.name.EndsWith("horn",StringComparison.Ordinal)
+                     && !m.name.EndsWith("folds",StringComparison.Ordinal)
+                     && !m.name.EndsWith("oiled uppers",StringComparison.Ordinal))continue;
+                // A low reflected-sky floor on the wet ridges. Preserve the
+                // negative space of sockets and deep folds, even in silhouette.
+                if(!m.name.EndsWith("recesses",StringComparison.Ordinal)){
+                    float level=m.name.EndsWith("wax",StringComparison.Ordinal)?1.62f:
+                        m.name.EndsWith("horn",StringComparison.Ordinal)?1.24f:
+                        m.name.EndsWith("patched oilskin",StringComparison.Ordinal)?.48f:.31f;
+                    if(m.HasProperty("_EmissiveColor"))
+                        prop.SetVector("_EmissiveColor",new Vector4(.64f,.83f,1,0)*level);
+                }
                 skin.SetPropertyBlock(prop,i);
             }
         }

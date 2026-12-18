@@ -42,6 +42,14 @@ namespace Alder
         }
         bool CommitGrab(float span){
             if(!WithinReach())return false;
+            // Catch someone backing against the sill there, but plant a foot
+            // inside before winding up against anyone deeper in the room.
+            if(pushing&&threshold){
+                var mid=Threshold(threshold);
+                var forward=threshold.transform.parent.forward*approach;
+                if(Vector3.Dot(focus.transform.position-mid,forward)>1.17f&&
+                    Vector3.Dot(pose.feet-mid,forward)<.08f)return false;
+            }
             // Don't plant the feet at maximum arm extension while following
             // someone. Close enough to catch a steady walk, leaving a sprint
             // or a turn behind cover as a way to beat the wind-up.
@@ -58,11 +66,35 @@ namespace Alder
                 Horizontal(target-pose.feet).magnitude<=reachDistance&&
                 StalkerPath.Clear(pose.feet+up*Min(Height,1.41f),Eyes(focus));
         }
+        // Contact buys the others a short head start. The impact cues a single
+        // new bearing, then normal sight, footfall and trail memory take over.
+        bool PassHunt(ReachPlayer exclude){
+            ReachPlayer next=null;
+            float best=float.PositiveInfinity;
+            foreach(var p in ReachPlayer.Walkers){
+                if(p==exclude||!CanHunt(p))continue;
+                float value=(p.transform.position-pose.feet).sqrMagnitude;
+                if(Perceive(p,out _,out _))value*=.12f;
+                if(value<best){next=p;best=value;}
+            }
+            if(!next)return false;
+            ResetRoute();focus=next;committed=true;strikePaid=false;
+            pose.pace=pose.attention=0;
+            scent=next.transform.position;stale=clock;
+            beforeContact=clock+.64f;Charge();
+            return true;
+        }
+        bool Pursuing=>pose.move==Rush||pose.move==Search||pose.move==Reach;
+        float missUntil,courseStart,lostRoute;
+        void PursueAgain(){
+            pose.breach=0;stuck=0;
+            goal=scent;Enter(Rush);missUntil=clock+.72f;
+        }
         void Tick(float dt)
         {
             if(!pose.Visible){Select();return;}
             if(strikePaid){
-                if(Age>1.06f)Finish();
+                if(Age>1.22f&&!PassHunt(focus))Finish();
                 return;
             }
             // A stare from either participant stops the whole shared rig.
@@ -70,10 +102,33 @@ namespace Alder
             pose.frozen=pose.variant==1&&HeldInView();
             if(pose.frozen){
                 pose.began+=dt;stale+=dt;retreatAt+=dt;beforeContact+=dt;
+                courseStart+=dt;missUntil+=dt;entryBlock+=dt;
                 if(!seen){seen=true;Reveals++;}
                 return;
             }
+            if(vault!=null){CrossSash(dt);return;}
+            if(Pursuing&&!CanHunt(focus)){
+                if(PassHunt(focus))return;
+                // Opening a map must not erase a pursuit. Prevent a strike
+                // while the reader is protected, then resume at their last mark.
+                if(Ready(focus)&&!focus.Incapacitated&&!focus.Recovering&&clock-stale<trailMemory){
+                    if(pose.move!=Search){Enter(Search);goal=scent;}
+                    pose.pace=0;return;
+                }
+                if(!Ready(focus))ExitIfSafe();else Flee();
+                return;
+            }
             if(pose.move==Reach){
+                // A short swept lunge prevents an endless sequence of misses at
+                // normal running speed. Sidestepping still beats the wind-up.
+                if(!Cabin&&Age<.39f&&Age>.055f){
+                    float left=Horizontal(focus.transform.position-pose.feet).magnitude;
+                    if(left>1.12f){
+                        var previous=pose.feet;
+                        path.Advance(ref pose.feet,pose.feet+Radial(pose.heading)*1.35f,Min(4.06f*dt,left-1.1f),out _);
+                        pose.distance+=Vector3.Distance(previous,pose.feet);
+                    }
+                }
                 if(Age>=.39f){
                     if(WithinReach()&&focus.Caught()){
                         strikePaid=true;
@@ -82,7 +137,7 @@ namespace Alder
                         panicAfter=clock+(Stage==3?Pick(39,57):Pick(72,96));
                         Cue(Echo.Death,Eyes(focus));return;
                     }
-                    if(Age>.78f&&Ready(focus))Flee();
+                    if(Age>.68f&&Ready(focus))PursueAgain();
                     else if(!Ready(focus))Finish();
                 }
                 return;
@@ -98,7 +153,7 @@ namespace Alder
                 }
                 if(!Perceive(p,out float distance,out bool lamp))continue;
                 if(lamp)beam=true;
-                float score=p==focus?distance*.71f:distance;
+                float score=p==focus?distance*(Pursuing?.43f:.71f):distance;
                 if(pose.variant==3&&(p.Speaking||p.Speed>3.45f))score*=.27f;
                 if(score<best){best=score;found=p;}
             }
@@ -106,16 +161,21 @@ namespace Alder
             obscure=visible?0:obscure+dt;
             if(visible)peep+=dt;
             if(direct||beam)beaten+=dt;else beaten=Max(0,beaten-dt*.8f);
-            if(found&&((pose.breach>0||pushing)&&CanHunt(focus))&&found!=focus)found=null;
+            if(found&&((pose.breach>0||pushing||approachPane!=null)&&CanHunt(focus))&&found!=focus)found=null;
             if(found){
+                if(found!=focus){ResetRoute();lostRoute=0;}
                 focus=found;stale=clock;scent=found.transform.position;notice=true;
             }
             if(!Ready(focus)){ExitIfSafe();return;}
             DirectHunt();
-            if(committed&&Stage==3&&CanHunt(focus)&&(Cabin||insideHunt)){
+            if(committed&&CanHunt(focus)&&(Cabin||insideHunt)&&
+               (pose.feet-focus.transform.position).sqrMagnitude<48f*48f&&
+               (clock-stale<1.85f||focus.Speed>.5f||focus.Speaking||Cabin)){
+
                 // Doors and the car body occlude the eye test. Continue along
                 // the physical route to the occupied shelter during a chase.
-                notice=true;stale=clock;scent=focus.transform.position;
+                notice=true;scent=focus.transform.position;
+                if(focus.Speed>.5f||focus.Speaking||Cabin)stale=clock;
             }
             if(Cabin==false||!WindowClose())pose.breach=0;
             float span=Horizontal(focus.transform.position-pose.feet).magnitude;
@@ -157,35 +217,49 @@ namespace Alder
                     pace=1.71f;look=Aim(goal-pose.feet);
                     bend=.41f;break;
                 case Rush:
+                    if(notice)retreatAt=Max(retreatAt,clock+trailMemory);
                     if(clock>retreatAt||!CanHunt(focus)){Flee();break;}
                     if(Cabin&&CarAttack(dt))return;
-                    if(clock-stale>lostAfter||stuck>1.1f){
-                        bool obstruction=stuck>1.1f;
-                        if(obstruction&&retries>0){Flee();break;}
-                        Enter(Search);
-                        goal=obstruction?pose.feet:scent;break;
+                    if(clock-stale>trailMemory||lostRoute>8f||
+                        (!notice&&clock-stale>lostAfter&&(scent-pose.feet).sqrMagnitude<.82f)){
+                        Enter(Search);goal=scent;lostRoute=0;break;
                     }
-                    if(notice&&!Cabin&&CommitGrab(span)){
+                    if(stuck>.82f){
+                        // Retry a locally obstructed route without ending the chase.
+                        path.Reset();stuck=0;retries++;
+                        if(insideHunt&&!pushing)threshold=null;
+                    }
+                    if(clock>=missUntil&&clock>=beforeContact&&!Cabin&&CommitGrab(span)){
+                        pose.heading=Aim(focus.transform.position-pose.feet);
                         Enter(Reach);Cue(Echo.Clutch,pose.feet+up*1.54f);
                         break;
                     }
                     goal=Cabin?WindowFoot():scent;
-                    if(insideHunt)goal=HomeGoal(HouseAt(pose.feet),HouseAt(focus.transform.position),goal);
+                    if(insideHunt)goal=EntryGoal(goal);
+                    if(vault!=null)return;
                     // The crawler stays low, then sprints the last few metres.
-                    float speedFactor=pose.variant switch{
-                        1=>1.43f,2=>span<7?1.59f:.82f,3=>focus.Speaking||focus.Speed>3.45f?1.27f:.93f,_=>1};
-                    pace=run*speedFactor*Lerp(.68f,1,Clamp01(Age/.78f));
-                    if(insideHunt)pace=Min(pace,3.77f);
+                    // Match an uninterrupted sprint on the long leg. Taking a
+                    // bad turn, stopping or circling tightly lets it close in.
+                    float baseSpeed=Max(ReachPlayer.RunSpeed+.08f,run-.28f);
+                    float push=SmoothStep(0,1,InverseLerp(44,68,clock-courseStart));
+                    float speed=pose.variant switch{
+                        1=>baseSpeed+1.1f,
+                        2=>span<7?run*1.48f:baseSpeed-.09f,
+                        3=>focus.Speaking?run*1.34f:baseSpeed+.13f,_=>baseSpeed};
+                    if(span>24)speed=Max(speed,ReachPlayer.RunSpeed+1.18f);
+                    pace=(speed+push*1.4f)*Lerp(.68f,1,Clamp01(Age/.78f));
+                    if(insideHunt&&(pose.confined||threshold))pace=Min(pace,4.84f);
                     if(pushing&&(goal-pose.feet).sqrMagnitude<.01f){stuck=0;pace=0;}
                     bend=.19f;look=Aim(goal-pose.feet);
                     break;
                 case Search:
-                    if(hunting&&clock<retreatAt&&Age>1.08f&&retries==0&&
-                       StalkerPath.Clear(pose.feet+up*.51f,scent+up*.51f)){
-                        retries++;Enter(Rush);goal=scent;break;
+                    if(hunting&&Age>.44f){
+                        retries++;Enter(Rush);goal=scent;retreatAt=Max(retreatAt,clock+trailMemory);break;
                     }
-                    if(Age>searchLimit||clock>retreatAt||!CanHunt(focus)){Flee();break;}
-                    if(stuck>.94f){Flee();break;}
+                    if(Age>Max(8,searchLimit)||clock>retreatAt+searchLimit||!CanHunt(focus)){
+                        if(!PassHunt(focus))Flee();break;
+                    }
+                    if(stuck>.94f){stuck=0;path.Reset();goal=pose.feet;}
                     if((pose.feet-goal).sqrMagnitude<.74f){
                         var near=scent+Radial(Pick(0,360))*Pick(2.3f,4.8f);
                         if(StalkerPath.Floor(near,out var around)&&SameSideOfRail(scent,around))goal=around;
@@ -232,6 +306,10 @@ namespace Alder
                     pose.distance+=travel;
                 }
                 if(travel<dt*.19f&&!path.Planning)stuck+=dt;else stuck=0;
+                if(pose.move==Rush){
+                    if(travel>dt*.19f)lostRoute=0;
+                    else if(!pushing)lostRoute+=dt;
+                }
             }
             pose.pace=MoveTowards(pose.pace,travel/dt,(travel>0?24:16)*dt);
             float next=MoveTowardsAngle(pose.heading,angle,(pose.move==Withdraw?510:272)*dt);
@@ -241,11 +319,13 @@ namespace Alder
             pose.bend=MoveTowards(pose.bend,bend,.98f*dt);
         }
         void Charge(){
-            retries=0;Pursuits++;goal=scent;retreatAt=clock+rushLimit+Pick(0,3.87f)+(Stage==3?5:0);
+            retries=0;Pursuits++;scent=goal=focus.transform.position;stale=courseStart=clock;
+            missUntil=lostRoute=0;
+            retreatAt=clock+Max(pursuitSeconds,rushLimit)+Pick(0,3.87f)+(Stage==3?18:0);
             Enter(Rush);Cue(Echo.Rush,pose.feet+up*1.87f);
         }
         void Flee(){
-            committed=false;pose.breach=0;
+            committed=false;ResetRoute();
             Enter(Withdraw);EscapeGoal();
         }
         bool Sidestep(){

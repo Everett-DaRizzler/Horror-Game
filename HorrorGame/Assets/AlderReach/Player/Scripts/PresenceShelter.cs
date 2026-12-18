@@ -14,6 +14,7 @@ namespace Alder
             public Transform root;
             public Bounds footprint;
             public AccessPoint front,back,left,right;
+            public Sash sash;
             public int Room(Vector3 feet){
                 var v=root.InverseTransformPoint(feet);
                 if(v.z<.112f||Abs(v.x)<.89f)return 0;
@@ -47,7 +48,9 @@ namespace Alder
                     break;
                 }
             }
+            list.Sort((a,b)=>a.front.index.CompareTo(b.front.index));
             houses=list.ToArray();
+            for(int i=0;i<houses.Length&&i<64;i++)houses[i].sash=FindSash(houses[i],i);
         }
         internal Home HouseAt(Vector3 feet){
             if(houses!=null)foreach(var h in houses)if(h.footprint.Contains(feet))return h;
@@ -131,6 +134,7 @@ namespace Alder
         }
         void ResetRoute(){
             threshold=null;insideHunt=pushing=false;pose.breach=0;pose.seatEye=default;
+            publicEntry=null;vault=approachPane=null;forcedPane=false;entryBlock=0;
             path.RouteThrough(null);path.Reset();
         }
         // Waypoints line up the body on either side of the narrow door before
@@ -150,7 +154,7 @@ namespace Alder
                 // short of centre. A door may be pushed from that distance,
                 // but the subsequent stride is still swept through the jamb.
                 if(z< -depth-.26f||sideways>.225f)return mid-forward*depth;
-                pushing=true;pushAfter=clock+.36f;path.Reset();
+                pushing=true;pushAfter=clock+.36f;entryBlock=clock+2.36f;path.Reset();
             }
             if(!door.On){
                 if(!door.locked&&clock>=pushAfter){
@@ -160,14 +164,26 @@ namespace Alder
                 }
                 return pose.feet;
             }
-            if(door.enabled)return pose.feet;
+            if(door.enabled&&clock<entryBlock)return pose.feet;
             return mid+forward*1.16f;
         }
+        // Retain the departure house's steps until the last foot is back
+        // on the pavement, even when the target already entered a new home.
+        bool LeavingHome=>pushing&&threshold&&approach<0&&publicEntry==null&&!jambs.ContainsKey(threshold);
         Vector3 HomeGoal(Home here,Home there,Vector3 target){
+            if(threshold&&pushing&&there!=null&&here==null&&threshold==there.front&&
+               clock>entryBlock&&(stuck>.32f||!threshold.On||threshold.enabled)&&there.sash!=null&&!forcedPane){
+                if(WantsSash(there,threshold,there.root.InverseTransformPoint(pose.feet))){
+                    threshold=null;pushing=false;path.Reset();approachPane=there.sash;
+                    return ApproachSash(there);
+                }
+            }
             if(threshold&&pushing){
                 var f=threshold.transform.parent.forward*approach;
-                if(Vector3.Dot(pose.feet-Threshold(threshold),f)<.94f)
-                    return Through(threshold,approach);
+                var mid=Threshold(threshold);
+                float across=Vector3.Dot(pose.feet-mid,f);
+                if(across<.94f)return Through(threshold,approach);
+                if(LeavingHome&&across<2.64f)return mid+f*2.86f;
                 threshold=null;pushing=false;path.Reset();
             }
             var h=here??there;
@@ -178,6 +194,12 @@ namespace Alder
             if(room!=0&&room!=destination)return Through(h.RoomDoor(room),-1);
             if(here==null){
                 var entrance=local.z<0?h.front:h.back;
+                if(h.sash!=null&&(!entrance.On||approachPane!=null)){
+                    if(approachPane==null&&WantsSash(h,entrance,local)){
+                        threshold=null;pushing=false;approachPane=h.sash;path.Reset();
+                    }
+                    if(approachPane==h.sash)return ApproachSash(h);
+                }
                 return Through(entrance,1);
             }
             var to=h.root.InverseTransformPoint(target);
@@ -195,8 +217,8 @@ namespace Alder
             return Through(h.RoomDoor(destination),1);
         }
 
-        bool CanHunt(ReachPlayer p)=>Ready(p)&&!p.Protected&&(Stage==3||(!p.Seated&&!p.InHouse));
-        bool Cabin=>focus&&focus.Seated&&Stage==3;
+        bool CanHunt(ReachPlayer p)=>Ready(p)&&!p.Protected&&(Stage>=3||committed&&Stage>=2||(!p.Seated&&!p.InHouse));
+        bool Cabin=>focus&&focus.Seated&&(Stage==3||committed&&Stage>=2);
         Vector3 WindowFoot()=>focus.Car.transform.TransformPoint(focus.Side*1.34f,0,.06f);
         bool WindowClose()=>Cabin&&Horizontal(WindowFoot()-pose.feet).sqrMagnitude<.095f;
         bool CarAttack(float dt){
@@ -215,12 +237,23 @@ namespace Alder
         void DirectHunt(){
             var here=HouseAt(pose.feet);
             var there=HouseAt(focus.transform.position);
-            insideHunt=Stage==3&&(here!=null||there!=null||threshold&&pushing);
+            if(approachPane!=null&&there!=approachPane.home){
+                approachPane=null;path.Reset();
+            }
+            var first=here==null?EntryAt(pose.feet):null;
+            var last=there==null?EntryAt(focus.transform.position):null;
+            insideHunt=committed&&Stage>=2&&(here!=null||there!=null||first!=null||last!=null||
+                threshold&&pushing||publicEntry!=null||approachPane!=null);
             if(!insideHunt){threshold=null;pushing=false;}
             var h=here??there;
-            if(h==null&&threshold)h=HouseAt(Threshold(threshold)+threshold.transform.parent.forward*.6f);
-            path.RouteThrough(insideHunt?h?.root:null);
-            pose.confined=here!=null||insideHunt||WindowClose();
+            var opening=first??last;
+            if((LeavingHome||h==null)&&threshold)
+                h=HouseAt(Threshold(threshold)+threshold.transform.parent.forward*.6f);
+            bool civic=!LeavingHome&&(first!=null||here==null&&there==null&&opening!=null);
+            path.RouteThrough(!insideHunt?null:civic?opening.anchor:h?.root,civic&&insideHunt);
+            pose.confined=here!=null||first!=null||WindowClose()||
+                insideHunt&&(opening!=null?(opening.mid-pose.feet).sqrMagnitude<16:
+                h!=null&&h.footprint.SqrDistance(pose.feet)<8);
         }
     }
 }

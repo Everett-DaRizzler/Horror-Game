@@ -6,6 +6,12 @@ Last updated on December 17, 2026.
 
 The Alder Reach environment is available in Unity. See [Alder Reach](AlderReach.md) for the scene, controls, asset layout, build tools, and limitations. The equipped scene starts in first person. See [the player handoff](Player.md) for controls, co-op setup and test boundaries. The creative requirements remain in [Game Requirements](../GameRequirements.md).
 
+## Red Signal
+
+The [Red Signal handoff](RedSignal.md) covers longer shared pursuits, entry through doors and selected windows, the victim’s close-up, target-specific heartbeat, three additional scores, storm clouds and the one-shot signal pistol. LAN and Relay now use protocol 12. Use the [current co-op package](Player.md#set-up-co-op) on all computers.
+
+The December 17 test passed 26 pursuit checks, 132 audio checks, 16 equipment and recovery checks, 44 LAN checks and a five-user live Relay run on one PC. A separate Online project imported the native update and ran the scene. The notes below describe earlier releases.
+
 ## Online co-op
 
 The [F2 menu](Player.md#online-co-op) adds online hosting and joining by code for one host and up to four guests. Unity Multiplayer Services 2.5.1 handles Relay connections over DTLS with on-demand anonymous sign-in. The host must stay connected. All players use the same mode. Solo and direct LAN remain available without Relay.

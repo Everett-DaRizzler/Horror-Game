@@ -94,7 +94,23 @@ namespace Alder
             // animated jaw. Each carries its own gum line and broken rear teeth.
             void Teeth()
             {
-                Knot(a.head,recess,P(0,-.049f,.156f),P(.137f,.097f,.075f),29,17);
+                Knot(a.head,recess,P(0,-.057f,.129f),P(.124f,.086f,.063f),29,17);
+                // Scalloped cartilage swept down and inwards behind the teeth.
+                for(int j=0;j<5;j++){
+                    float size=1-.137f*j, z=.216f-j*.0048f;
+                    Cord(a.head,j%2==0?fold:bark,t=>{
+                        float r=Tau*t;
+                        return P(.114f*Sin(r)*size,-.071f+.075f*Cos(r)*size,
+                            z+.003f*Sin(11*r)-.028f*Square(Sin(r)));
+                    },.0082f-.0006f*j,80,7,1);
+                }
+                for(int j=0;j<29;j++){
+                    float r=Tau*j/29f;
+                    var start=P(.096f*Sin(r),-.07f+.059f*Cos(r),.211f-.02f*Square(Sin(r)));
+                    var delta=P(-.036f*Sin(r+.37f),-.027f*Cos(r+.37f),-.009f);
+                    Thorn(a.head,j%3==0?lining:fold,start,start+.48f*delta+P(0,0,.014f),
+                        start+delta*(.8f+.21f*Sin(17*r)),.0054f,9,6);
+                }
                 Knot(a.head,bark,P(0,.048f,.013f),P(.164f,.178f,.213f),31,25);
                 for(int half=0;half<2;half++)
                 {
@@ -214,7 +230,15 @@ namespace Alder
                 // Sound enters a blind, central whorl between two hinged pinnae.
                 var h=a.head;
                 Knot(h,bark,P(0,.029f,.026f),P(.139f,.199f,.143f),36,27);
-                Knot(h,recess,P(0,.005f,.143f),P(.115f,.142f,.066f),34,27);
+                Knot(h,recess,P(0,.005f,.125f),P(.115f,.142f,.064f),34,27);
+                for(int j=0;j<22;j++){
+                    float phase=Tau*j/22;
+                    Cord(h,j%3==0?lining:fold,t=>{
+                        float r=phase+.91f*t, scale=1-.74f*t;
+                        return P(.066f*Sin(r)*scale,.005f+.084f*Cos(r)*scale,
+                            .193f+.022f*Sine(t)+.006f*Cos(7*r));
+                    },.0062f,22,7,.18f);
+                }
                 for(int i=0;i<9;i++)
                 {
                     float b=.71f*i;

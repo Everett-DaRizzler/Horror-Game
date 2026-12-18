@@ -10,7 +10,9 @@ Open the repository’s `HorrorGame` folder in Unity 6000.7.0f1. Choose **Alder 
 | W A S D | Walk |
 | Hold either Shift key with a movement key | Run for as long as the key is held on land. Release to walk. |
 | Space | Jump |
-| F | Switch the right-hand flashlight on or off. It has no battery limit. |
+| F | Turn the flashlight on or off while holding it. The battery lasts all night. |
+| Mouse wheel | Swap the flashlight and the red signal pistol in the right hand. Putting the flashlight away hides its beam and preserves its setting. |
+| Left click with signal pistol | Fire the single cartridge along your view, including straight into nearby surfaces. |
 | F2, then V | Enable or mute your microphone for this session. When enabled, talk normally near a partner. |
 | Hold right mouse | Use the radio at any distance. Release to put it away and return to nearby speech. |
 | E | Use the door, wall switch, car door or marked object in front of you. Confirm a choice while examining it. Press E again while seated to get out. The Route 6 timetable and ranger desk map also open the field map. |
@@ -22,6 +24,14 @@ Open the repository’s `HorrorGame` folder in Unity 6000.7.0f1. Choose **Alder 
 | F8 in solo | Switch between the walker and the [environment survey](AlderReach.md). Survey mode has its own camera controls. |
 
 The camera follows the local player. The owner sees the arms, equipment and lower body. The head and pullover cast shadows without blocking the view. The partner sees the same rig with the face, hood, boots, hands, equipment and clothing visible. Breathing follows your pace. Running never drains a meter or requires recovery. There is no health display. The paper map is a static illustration.
+
+## Red Signal
+
+Each player starts with one shot. Death leaves that cartridge spent. A new connection creates a new walker with a fresh cartridge. Aim above the treetops for the longest sightline. Rain, roofs and mountains can hide a flare. The red light burns for up to 18 seconds. The count appears only with the pistol out.
+
+During an active hunt, a closed door can buy time. A pursuer can open doors or smash a viable front window, climb in and follow you from room to room. An occupied car can also be breached. The heartbeat belongs to the targeted walker. After a catch the same creature can go after someone else. The victim returns to Route 6 with the investigation intact. The close-up and its sound arrive suddenly. Start with the volume low.
+
+See [Red Signal](RedSignal.md) for test routes and limits.
 
 ## Flashlight and night testing
 
@@ -39,7 +49,7 @@ Go to the blue estate wagon outside Alder Market. Aim at either front side door 
 
 ## Walking through water
 
-Keep using the movement keys in water. The player slows and raises his knees as the water deepens. In the river, the current carries him downstream as he starts swimming. Aim across the current and use a low shingle shelf to get out. If a high rock blocks the bank, back out and try farther along. The flashlight and radio remain available. There is no drowning or health bar. See [Last Watch](LastWatch.md) for enemy contact and recovery.
+Keep using the movement keys in water. The player slows and raises his knees as the water deepens. In the river, the current carries him downstream as he starts swimming. Aim across the current and use a low shingle shelf to get out. If a high rock blocks the bank, back out and try farther along. The flashlight and radio remain available. There is no drowning or health bar. See [Red Signal](RedSignal.md) for the latest contact and recovery rules.
 
 Both clients use the same storm and share the player's depth through four bits in the existing motion packet. A partner can see wading, swimming and the transition back to walking. Use matching project versions for the two clients. Small drifting branches and individual splashes are local effects.
 
@@ -47,8 +57,8 @@ Both clients use the same storm and share the player's depth through four bits i
 
 Use the same game update on every computer. Choose one download per player.
 
-- **Existing co-op project** — Close the Unity Editor. Extract **Alder Reach - Online - Update.zip** to a temporary folder. Copy both `Assets` and `Packages` into the existing `HorrorGame` folder alongside `ProjectSettings`. Merge the folders and replace matching files. Keep the other files in place.
-- **New player** — Extract **Alder Reach - Online - Full Unity Project.zip** into a new folder. In Unity Hub, choose **Projects → Add → Add project from disk** and select the extracted `HorrorGame` folder.
+- **Existing co-op project** — Back up local edits and exit Play mode. Choose **Assets → Import Package → Custom Package** and select **Alder Reach - Red Signal.unitypackage**. If Unity asks, install or upgrade Multiplayer Services 2.5.1. Import all listed items. This cumulative update keeps the scene already on that computer.
+- **New player** — Extract **Alder Reach - Red Signal - Full Unity Project.zip** into a new folder. In Unity Hub, choose **Projects → Add → Add project from disk** and select the extracted `HorrorGame` folder.
 
 Open the project in **Unity 6000.7.0f1** with internet access for package downloads. Keep the existing Unity project link. Wait for compilation, choose **Alder Reach → Open the valley**, press Play and click the Game view.
 
@@ -67,7 +77,7 @@ Hosting or joining online starts anonymous Unity Authentication automatically. U
 1. The host presses **F2 → Local network (N) → Host LAN (H)**.
 2. Guests press **F2 → Local network (N)**, click the address field or press **Tab**, then enter the host's local IPv4 address. Choose **Join LAN** or press **Enter**. The default `127.0.0.1` only reaches the same computer.
 
-LAN still uses direct UDP on port 7777 with protocol 11. Use a trusted local network. LAN has no transport encryption and requires no Relay connection or service sign-in.
+Both modes require Red Signal on all computers (protocol 12). LAN uses direct UDP on port 7777. Use a trusted local network. LAN has no transport encryption and requires no Relay connection or service sign-in.
 
 ## During either session
 

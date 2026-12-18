@@ -89,7 +89,11 @@ namespace Alder
             weather.Apply(0);weather.torch.enabled=false;view.fieldOfView=67;
             view.nearClipPlane=.025f;
         }
-        void Start(){Solo();Capture(true);}
+        void Start()
+        {
+            if(presence&&!GetComponent<PredatorView>())gameObject.AddComponent<PredatorView>();
+            Solo();Capture(true);
+        }
         void Solo()
         {
             if(inquiry)inquiry.ResetRound();
@@ -171,7 +175,7 @@ namespace Alder
             session=go.AddComponent<NetworkManager>();
             session.NetworkConfig=new NetworkConfig{
                 PlayerPrefab=player.gameObject,NetworkTransport=transport,TickRate=30,
-                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=11};
+                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=12};
             try{configure(transport);}
             catch(Exception)
             {
@@ -286,18 +290,22 @@ namespace Alder
                 marketDoor.localRotation=Quaternion.Euler(0,angle,0);
                 if(moving&&angle==0&&!DoorOpen&&Local&&hardware)hardware.MarketShut(marketDoor);
             }
+            ReadControls(Application.isFocused,dt);
+        }
+        void ReadControls(bool focused,float dt)
+        {
             var k=Keyboard.current;var m=Mouse.current;
             if(Local&&Local.Incapacitated){wasOn=false;prompt=null;return;}
             if(k!=null&&k.f8Key.wasPressedThisFrame&&!session&&!RelayBusy){Survey(!Surveying);return;}
             if(Surveying)return;
-            if(inquiry&&!menu&&inquiry.Handle(k,Application.isFocused)){
+            if(inquiry&&!menu&&inquiry.Handle(k,focused)){
                 wasOn=false;prompt=null;
-                bool talking=Application.isFocused&&m!=null&&m.rightButton.isPressed&&!inquiry.IsFinale;
+                bool talking=focused&&m!=null&&m.rightButton.isPressed&&!inquiry.IsFinale;
                 Local.Equip(Local.Lamp,talking);Local.voice.SetTalk(MicAllowed&&!inquiry.IsFinale,Local.Speaking);
                 Local.Drive(Vector2.zero,false,false,dt);return;
             }
             bool consumed=menu;
-            if(Application.isFocused&&k!=null&&(k.f2Key.wasPressedThisFrame||k.escapeKey.wasPressedThisFrame))
+            if(focused&&k!=null&&(k.f2Key.wasPressedThisFrame||k.escapeKey.wasPressedThisFrame))
             {
                 consumed=true;
                 if(MapVisible)ShowMap(false);
@@ -305,10 +313,10 @@ namespace Alder
                 else if(menu&&connecting)Leave();
                 else SetMenu(!menu);
             }
-            else if(menu&&Application.isFocused)MenuInput(k,m);
+            else if(menu&&focused)MenuInput(k,m);
             if(!Local||leaving)return;
             // Keep menu input from reaching the world on the frame the panel closes.
-            bool active=Application.isFocused&&k!=null&&m!=null&&!menu&&!consumed;
+            bool active=focused&&k!=null&&m!=null&&!menu&&!consumed;
             if(active&&k.mKey.wasPressedThisFrame)ShowMap(!MapVisible);
             active&=!MapVisible;
             Vector2 axis=Vector2.zero;
@@ -316,10 +324,12 @@ namespace Alder
             {
                 var delta=m.delta.ReadValue();
                 if(wasOn)Local.SetAim(Local.Yaw+.105f*delta.x,Local.Pitch-.105f*delta.y);
+                if(m.scroll.ReadValue().y!=0)Local.SelectFlare(!Local.FlareSelected);
+                if(m.leftButton.wasPressedThisFrame&&Local.FlareSelected)Local.FireFlare();
                 axis=new Vector2((k.dKey.isPressed?1:0)-(k.aKey.isPressed?1:0),(k.wKey.isPressed?1:0)-(k.sKey.isPressed?1:0));
             }
             wasOn=active;
-            Local.Equip(active&&k.fKey.wasPressedThisFrame?!Local.Lamp:Local.Lamp,active&&m.rightButton.isPressed);
+            Local.Equip(active&&!Local.FlareSelected&&k.fKey.wasPressedThisFrame?!Local.Lamp:Local.Lamp,active&&m.rightButton.isPressed);
             Local.voice.SetTalk(MicAllowed&&!menu&&!consumed,Local.Speaking);
             Local.Drive(axis,active&&(k.leftShiftKey.isPressed||k.rightShiftKey.isPressed),active&&k.spaceKey.wasPressedThisFrame,dt);
             prompt=active?Inspect(k.eKey.wasPressedThisFrame):null;
@@ -436,6 +446,15 @@ namespace Alder
                 float promptY=Local.Seated?h*.888f:h*.57f;
                 Fill(new Rect(w/2-size/2-12,promptY,size+24,34),dark);
                 GUI.Label(new Rect(w/2-size/2,promptY,size+2,34),label,caption);
+            }
+            if(Local.FlareSelected)
+            {
+                string help=Local.FlareReady?"FLARE   1 / 1     ·     Left click to fire":"FLARE   0 / 1     ·     Scroll for flashlight";
+                float width=small.CalcSize(new GUIContent(help)).x;
+                var origin=new Vector2(w-width-43,h-55);
+                Fill(new Rect(origin.x-13,origin.y-6,width+26,32),dark);
+                Fill(new Rect(origin.x-13,origin.y-6,3,32),Local.FlareReady?new Color(.92f,.235f,.136f):Edge);
+                GUI.Label(new Rect(origin.x,origin.y,width+4,21),help,small);
             }
             VoiceLine(w,h);
         }
