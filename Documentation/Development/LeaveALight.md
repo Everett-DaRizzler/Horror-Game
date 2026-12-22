@@ -1,5 +1,7 @@
 # Leave a Light
 
+> Historical release. The current investigation is [The Imitation](TheImitation.md). See [its checks](ImitationChecks.md) for the current version.
+
 **Alder Reach · Story bible and evidence ledger · Contains both endings**
 
 On River Road a kitchen light means the last person in the house made it home. After the mill bus misses a stop, the neighbors take spare keys around to check. At one house a child has made a model out of a grocery bag. There are two suns in the windows. One is for soup. One is so Dad can see the stitches in his hand.

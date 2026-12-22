@@ -21,7 +21,7 @@ Open the HorrorGame project and choose **Alder Reach → Open the valley**. The 
 | Pace | Walking rises from 1.75 to 2.1875 m/s and running from 4.65 to 5.8125 m/s on level ground. Hold either Shift key in any movement direction. There is no stamina value, fatigue slowdown or recovery delay. Breathing follows movement. Water still slows travel. |
 | Terrain | Road profiles use horizontal distance with eased landings. A contoured gravel surface replaces the mill slab. The pump intake has 288 individually grounded blocks and a fitted channel bed. |
 
-[Leave a Light](Night.md) adds five house keys and one car key. Some switches click without restoring power. Cars are stationary and the change to the seated pose occurs without a car door animation. Props such as tools, books and appliances are scenery. Layouts and furniture families repeat across the streets. Door, lamp and seat state belongs to the session.
+[The Imitation](Night.md) adds five house keys and one car key. Some switches click without restoring power. Cars are stationary and the change to the seated pose occurs without a car door animation. Props such as tools, books and appliances are scenery. Layouts and furniture families repeat across the streets. Door, lamp and seat state belongs to the session.
 
 ## Authoring and verification
 

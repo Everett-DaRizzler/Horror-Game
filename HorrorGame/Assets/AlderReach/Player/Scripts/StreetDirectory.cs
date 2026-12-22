@@ -4,6 +4,21 @@ namespace Alder
 {
     public sealed partial class NightShift
     {
+        static readonly string[] bearings={"N","NE","E","SE","S","SW","W","NW"};
+        string NextLead(){
+            var id=Progress.Lead;
+            if(id==Leaf.Count)return "";
+            string next="Next   /   "+NightBook.Place(id);
+            if((int)id>=sites.Length||!sites[(int)id].anchor)return next;
+            var d=sites[(int)id].Aim-game.Local.transform.position;
+            d.y=0;
+            int sector=Mathf.RoundToInt(Mathf.Atan2(d.z,-d.x)*Mathf.Rad2Deg/45f);
+            return next+(d.magnitude<3?"   ·   Here":$"   ·   {Mathf.RoundToInt(d.magnitude)} m {bearings[(sector+8)%8]}");
+        }
+        public void MapLead(float width,float top){
+            float y=Mathf.Max(0,(top-26)*.5f);
+            Mid(0,y,width,26,NextLead(),width<500?13:16,Straw,true);
+        }
         // Match the printed field map. Travel along +Z goes east across the bridge.
         void DirectoryPage()
         {
@@ -45,6 +60,19 @@ namespace Alder
                 Mid(X(44)-23,Y(40)-10,46,19,"SHED",12,Red,true);
             if(Progress.Done(Leaf.PlateEnvelopes))
                 Mid(X(56)-27,Y(62)-9,54,20,"FN 384",12,Red,true);
+            var lead=Progress.Lead;
+            if(lead!=Leaf.Count&&(int)lead<sites.Length&&sites[(int)lead].anchor){
+                var goal=sites[(int)lead].Aim;
+                float x=X(goal.z),y=Y(goal.x);
+                if(x>25&&x<877&&y>85&&y<540){
+                    // Bracket the next address without obscuring a number or the player marker.
+                    for(int side=-1;side<=1;side+=2){
+                        Block(x+side*24-2,y-17,4,34,India);
+                        Block(x+side*20-6,y-17,12,3,India);
+                        Block(x+side*20-6,y+14,12,3,India);
+                    }
+                }
+            }
             Vector3 p=game.Local.transform.position;
             float px=X(p.z),py=Y(p.x);
             bool here=px>15&&px<889&&py>67&&py<547;
@@ -64,8 +92,9 @@ namespace Alder
                 }
             }
             Block(0,562,902,52,Cover);
-            Print(26,563,520,49,here?"Red circle   /   You are here":"Outside town   /   Tab for the field map",17,LeafWhite,true);
-            Print(558,563,328,49,"Tab   /   Field map        M   /   Fold",17,Straw,true);
+            Print(26,563,520,49,Ending?"Search closed":NextLead(),17,LeafWhite,true);
+            Print(540,564,354,23,here?"Red circle   /   You     [ ]   /   Next stop":"Outside town",14,Straw,true);
+            Print(540,586,354,22,"Tab   /   Field map        M   /   Fold",14,Silver);
         }
     }
 }

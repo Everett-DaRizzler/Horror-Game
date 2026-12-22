@@ -81,11 +81,11 @@ Mechanics should support vulnerability, exploration, and cooperation rather than
 - Use Unity Netcode for GameObjects for both direct LAN play and online co-op by Unity Relay join code. Everyone in a session uses the same mode. Keep solo and LAN independent of online sign-in.
 
 ## 7. Story and mystery
-- The opening should be deliberately unexplained: players do not initially know exactly why they are there or what they are doing.
+- Open on a volunteer search at Route 6. The players know what to investigate. Their own identity and the cause of the disappearances remain uncertain.
 - Story information is discovered through the world, locations, objects, environmental details, and optional fragments.
 - Players should gradually learn fragments without receiving a definitive explanation.
 - The central problem or cause must remain unresolved.
-- Multiple endings are desired.
+- Use [The Imitation](Development/TheImitation.md) as the main ending. Leave two quieter outcomes off the direct trail.
 - Endings should be ambiguous and should not conclusively explain the mystery.
 - Maintain a story bible and a ledger of known facts, rumors, contradictions, and unanswered questions.
 - Do not add major lore, definitive explanations, or new central entities without user approval.
@@ -95,7 +95,7 @@ Mechanics should support vulnerability, exploration, and cooperation rather than
 - Players should have reasons to explore, investigate, and navigate between town and forest locations.
 - Avoid turning the experience into a generic checklist simulator.
 - Objectives should emerge naturally from the situation and should expose players to uncertainty and risk.
-- The December 16 investigation adds linked papers, keys, lights and other clues. Players can search in different orders. The final evidence resolves part of the puzzle while the central mystery stays open.
+- Give the next place and room in plain language. Let a diary lead to the mill, then point the party to North Spur. Players can investigate the optional reports in any order. The final transmission leaves the central question open.
 
 ## 9. Audio identity
 - Audio is a major contributor to suspense.

@@ -1,14 +1,20 @@
 # Implementation Status
 
-Last updated on December 17, 2026.
+Last updated on December 22, 2026.
 
 ## Current milestone
 
 The Alder Reach environment is available in Unity. See [Alder Reach](AlderReach.md) for the scene, controls, asset layout, build tools, and limitations. The equipped scene starts in first person. See [the player handoff](Player.md) for controls, co-op setup and test boundaries. The creative requirements remain in [Game Requirements](../GameRequirements.md).
 
+## The Imitation
+
+The current [investigation](Night.md) replaces the previous ticket plot with 18 main stops and five optional sites. Follow the orange search notice at the Route 6 shelter. Use J for the last main clue or M for the next destination. All participants need [protocol 13](Player.md#set-up-co-op). The [verification notes](ImitationChecks.md) cover three solo outcomes, shared five-player progression and test limits.
+
+The sections below describe earlier milestones.
+
 ## Red Signal
 
-The [Red Signal handoff](RedSignal.md) covers longer shared pursuits, entry through doors and selected windows, the victim’s close-up, target-specific heartbeat, three additional scores, storm clouds and the one-shot signal pistol. LAN and Relay now use protocol 12. Use the [current co-op package](Player.md#set-up-co-op) on all computers.
+The [Red Signal handoff](RedSignal.md) covers longer shared pursuits, entry through doors and selected windows, the victim’s close-up, target-specific heartbeat, three additional scores, storm clouds and the one-shot signal pistol. This release used protocol 12. Use the [current co-op package](Player.md#set-up-co-op) on all computers.
 
 The December 17 test passed 26 pursuit checks, 132 audio checks, 16 equipment and recovery checks, 44 LAN checks and a five-user live Relay run on one PC. A separate Online project imported the native update and ran the scene. The notes below describe earlier releases.
 

@@ -1,5 +1,7 @@
 # Leave a Light • Verification
 
+> Historical release. The current investigation is [The Imitation](TheImitation.md). See [its checks](ImitationChecks.md) for the current version.
+
 **December 17, 2026** · Windows · Unity 6000.7.0f1 · HDRP 17.7.0 · Direct3D 12 · Netcode for GameObjects 2.14.0 · protocol 9
 
 Start with [playing the investigation](Night.md) and [the walker controls](Player.md). The route logs, [story ledger](LeaveALight.md) and [walkthrough](Walkthrough.md) contain spoilers. The saved scene is `Assets/AlderReach/Valley/Alder Reach.unity`. Its original scene GUID was preserved. I replaced the one missing OutdoorsScene entry in the development build list with this equipped valley. The input settings reference is unchanged. No platform or package change was needed.

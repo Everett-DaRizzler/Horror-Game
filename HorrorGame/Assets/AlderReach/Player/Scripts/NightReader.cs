@@ -40,7 +40,8 @@ namespace Alder
             var id=PageId;
             bool done=Progress.Done(id),ready=Progress.CanUse(id);
             bool choice=Options(id)>0&&!InJournal&&!done&&ready;
-            bool last=id==ShelterSignal||id==TallySlot;
+            bool last=Exit(id);
+            bool sealedPage=!done&&!ready&&id!=ShelterSignal&&id!=PumpLog;
             var doc=Get(id);
             Block(10,14,902,611,new Color(0,0,0,.37f));
             Block(0,0,902,614,Cover);
@@ -50,15 +51,15 @@ namespace Alder
             Block(50,61,534,1,Faint);
             Print(51,22,531,39,doc.source.ToUpperInvariant(),15,Red,true);
             Print(49,73,534,51,doc.title,35,India,true);
-            string body=id==DispatchFolio&&!ready&&!done?
-                "The second sheet is missing. Nothing on the page but half a name and a long blue line.":doc.body;
+            string body=sealedPage?
+                "This is further along the search route. Come back here after the earlier clues.":doc.body;
             Print(51,139,535,222,body,20,India,false,TextAnchor.UpperLeft,true);
-            Print(51,357,530,55,doc.footer,17,Red,true,TextAnchor.MiddleLeft,true);
+            Print(51,357,530,55,sealedPage?"Find the previous clues in order.":doc.footer,17,Red,true,TextAnchor.MiddleLeft,true);
             Block(51,417,534,1,Faint);
             Print(51,425,522,23,Place(id),15,Faint,true);
             string message=done?Reward(id):!ready?Missing(id):InJournal?"Return here to examine the original.":Response;
             if(string.IsNullOrEmpty(message))message=choice?
-                (last?"Using this ticket ends the round for everyone.":id==Tracing?"Check your flashlight.   /   F   toggles it with the page down.":"J   /   Compare with the other papers."):
+                (last?"The second choice ends the search for everyone.":id==Tracing?"Check your flashlight.   /   F   toggles it with the page down.":"J   /   Compare with the other papers."):
                 "Filed   /   J   to read this again";
             Print(51,448,532,55,message,17,done?India:Red,true,TextAnchor.MiddleLeft,true);
 
@@ -73,6 +74,7 @@ namespace Alder
                 if(!Progress.Done(item))Block(650,y+8,5,5,item==id?Red:Straw);
                 Print(662,y,223,21,Get(item).title,15,item==id?India:LeafWhite,item==id);
             }
+            Print(654,576,230,23,"M then Tab   /   Directory",14,Silver);
             if(choice){
                 if(id==ShedDial){
                     for(int j=0;j<3;j++){
@@ -91,33 +93,59 @@ namespace Alder
                 }
                 Print(24,582,601,23,(Options(id)>1?"A / D   Select        ":"")+"E   Confirm        J   Papers        Esc   Put down",15,Silver,true);
             }else{
-                Print(30,535,600,34,InJournal?"A / D   Browse       J   Back       Esc   Close":!ready&&!done?"J   Papers        Esc   Close":"E   Put down        J   Papers        Esc   Close",18,Straw,true);
-                Print(30,572,590,24,"M then Tab   /   Street directory with the page down",15,Silver);
+                Print(30,535,600,34,InJournal?"A / D   Browse       J   Back       Esc   Close":"E   Put down        J   Papers        Esc   Close",18,Straw,true);
+                Print(30,572,590,24,NextLead(),16,Silver,true);
             }
         }
         void FinalCard(float elapsed){
+            bool radio=Progress.Ending==3,stop=Progress.Ending==1;
+            if(radio&&elapsed<18.86f){
+                string line=elapsed switch{
+                    <.85f=>null,
+                    <3.90f=>"Alder Reach search party, we have your location.",
+                    <5.90f=>"Please remain where you are.",
+                    <7.10f=>null,
+                    <8.81f=>"Do not approach them.",
+                    <11.65f=>"We've already recovered the search party.",
+                    <12.45f=>null,
+                    <13.2f=>"[ A branch snaps ]",
+                    <15.4f=>"[ Footsteps running through the trees ]",
+                    _=>null
+                };
+                if(line!=null){
+                    Block(111,485,680,74,new Color(.008f,.015f,.013f,.89f));
+                    Mid(118,490,666,22,elapsed<7.1f?"COUNTY DISPATCH":elapsed<11.65f?"SECOND VOICE":"OUTSIDE",14,Straw,true);
+                    Mid(118,513,666,36,line,23,LeafWhite);
+                }
+                return;
+            }
             if(elapsed<5.4f)return;
-            bool stop=Progress.Ending==1;
-            Color fade=new Color(.008f,.014f,.015f,Mathf.SmoothStep(0,1,(elapsed-5.4f)*.62f));
-            Block(-3800,-3000,8500,6900,fade);
-            if(elapsed<7)return;
-            Block(113,165,52,3,Straw);
-            Print(113,181,665,35,stop?"ROUTE 6     /     LAST PICKUP":"MILL GATE     /     END OF SHIFT",16,Straw,true);
-            Print(110,221,685,61,stop?"Room on the bench":"All accounted for",41,LeafWhite,true);
-            Print(113,305,680,155,stop?
-                "The last kitchen goes dark. The bench creaks under the weight of wet coats, one after another.\n\nTwo headlights draw even with the shelter.\nThey wait there for you to get off.":
-                "The last ticket drops. Two quick taps and a long drag on the office glass. In the light from the desk you can see where the knuckles wiped the steam away.\n\nThe marks are on this side.",
-                22,Silver,false,TextAnchor.UpperLeft,true);
-            if(elapsed>12)Print(113,505,660,30,"E    /    Stay in Alder Reach",16,Straw);
+            Block(-3800,-3000,8500,6900,radio?Color.black:
+                new Color(.008f,.014f,.015f,Mathf.SmoothStep(0,1,(elapsed-5.4f)*.62f)));
+            if(radio){
+                if(elapsed<21)return;
+                Mid(0,245,902,35,"A L D E R   R E A C H",16,Straw,true);
+                Mid(0,289,902,63,"The Imitation",45,LeafWhite,true);
+            }else{
+                if(elapsed<7)return;
+                Block(113,165,52,3,Straw);
+                Print(113,181,665,35,stop?"ROUTE 6     /     CALL BACK":"PUMP HOUSE     /     INTAKE",16,Straw,true);
+                Print(110,221,685,61,stop?"All seats empty":"On this side",41,LeafWhite,true);
+                Print(113,305,680,164,stop?
+                    "The headlights stop. From the back seat, you hear your own voice asking the driver to wait.\n\n“I'm still out there. Can't you see me?”\n\nThe bus pulls away. You're still on the bench.":
+                    "The pump winds down. Two taps and a scrape come up the pipe. You take your hand off the valve.\n\nIn the sudden quiet you hear wet fingers letting go of the back of your neck.",
+                    22,Silver,false,TextAnchor.UpperLeft,true);
+            }
+            if(elapsed>ReleaseTime)Mid(0,505,902,30,"E    /    Stay in Alder Reach",16,Straw);
         }
         public bool Draw(float w,float h){
             if(!game.Local)return false;
             if(game.MapVisible&&!StreetMap)return false;
             if(!HoldingPage&&!game.MapVisible){
                 string note=Time.unscaledTime<tipUntil?toast:
-                    !Ending&&Progress.seen==0&&Clock<14?"Route 6    /    Look for orange tabs.      E   Read       M   Map":null;
+                    !Ending&&!Progress.Done(ShelterNotice)&&Clock<18?"Route 6  /  Read the orange search notice.   E   Read   M   Map":null;
                 if(!string.IsNullOrEmpty(note)){
-                    float width=Mathf.Min(518,w-20);
+                    float width=Mathf.Min(564,w-20);
                     Block((w-width)/2,h*.117f,width,37,Cover);
                     Mid((w-width)/2,h*.117f,width,37,note,w<615?13:16,LeafWhite);
                 }

@@ -41,6 +41,13 @@ namespace Alder
         int lead,round=-1,serial,facing;
         Bearing previous;
         bool stopped;
+        AudioSource playback;
+        AudioClip rescue,intake,tape;
+        public void PlayMill(){
+            if(!playback||!tape||story.Ending)return;
+            playback.Stop();playback.clip=tape;
+            playback.volume=.96f*scoreLevel;playback.time=0;playback.Play();
+        }
         AudioSource Source(string label,bool local){
             var go=new GameObject(label);go.transform.SetParent(transform,false);
             var s=go.AddComponent<AudioSource>();
@@ -57,6 +64,11 @@ namespace Alder
             game=GetComponent<AlderGame>();view=GetComponent<Camera>();
             if(!view.enabled)return;
             director=GetComponent<NightPresence>();story=GetComponent<NightShift>();sound=GetComponent<Soundscape>();
+            playback=Source("Search party / receiver",true);
+            playback.priority=24;
+            rescue=Resources.Load<AudioClip>("Imitation/Recovery");
+            intake=Resources.Load<AudioClip>("Imitation/Pump");
+            tape=Resources.Load<AudioClip>("Imitation/Mill");
             PrepareWatch();
             PrepareSignal();
             for(int j=0;j<4;j++){
@@ -70,6 +82,7 @@ namespace Alder
         }
         void ResetScore(){
             round=story.Round;
+            if(playback)playback.Stop();
             foreach(var v in voices)if(v)v.Stop();
             foreach(var b in beds)if(b){b.Stop();b.volume=0;}
             Actions=lead=serial=facing=EndCues=0;
@@ -91,6 +104,7 @@ namespace Alder
             StopWatch();StopSignal();
             foreach(var v in voices)if(v)v.Stop();
             foreach(var b in beds)if(b)b.Stop();
+            if(playback)playback.Stop();
             round=-1;
         }
         float Near(float min,float max,float value)=>1-InverseLerp(min,max,value);
@@ -401,16 +415,23 @@ namespace Alder
             lastFoot=director.Step;previous=f.move;
         }
         void Close(float elapsed){
-            bool pickup=story.Progress.Ending==1;
-            Vector3 at=story.sites[(int)(pickup?Leaf.ShelterSignal:Leaf.TallySlot)].Aim;
+            bool radio=story.Progress.Ending==3;
             if((EndCues&1)==0){
                 EndCues|=1;
-                if(elapsed<1.25f)Speak((int)(pickup?Echo.Crossing:Echo.Lock),at,pickup?.71f:.65f,1);
+                foreach(var v in voices)if(v)v.Stop();
+                StopWatch();StopSignal();playback.Stop();
+                if(story.Progress.Ending==1){
+                    if(elapsed<1.25f)Speak((int)Echo.Crossing,story.sites[(int)Leaf.ShelterSignal].Aim,.71f,1);
+                }else{
+                    var clip=radio?rescue:intake;
+                    if(clip&&elapsed<clip.length-.04f){
+                        playback.clip=clip;playback.volume=.88f*scoreLevel;playback.time=elapsed;
+                        playback.Play();
+                    }
+                }
             }
-            if(!pickup&&elapsed>=1.32f&&(EndCues&2)==0){
-                EndCues|=2;
-                if(elapsed<2.3f)Speak((int)Echo.Glass,GetComponent<DarkHours>().lastService.window,.64f,1);
-            }
+            // The sprint ends in silence, including for a guest joining after the cut.
+            if(radio)return;
             if(elapsed>=5.21f&&(EndCues&4)==0){
                 EndCues|=4;
                 float age=elapsed-5.21f;

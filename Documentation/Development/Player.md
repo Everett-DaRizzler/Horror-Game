@@ -2,6 +2,8 @@
 
 Open the repository’s `HorrorGame` folder in Unity 6000.7.0f1. Choose **Alder Reach → Open the valley** and press Play. Click the Game view to give it keyboard and mouse focus. The walker starts next to the Route 6 shelter. The game starts in solo mode. There are no human NPCs.
 
+Read the orange search notice at the shelter and the list at the checkout across the road. See [The Imitation](Night.md) for controls and [the walkthrough](Walkthrough.md) for spoilers.
+
 ## Controls
 
 | Input | Action |
@@ -16,9 +18,9 @@ Open the repository’s `HorrorGame` folder in Unity 6000.7.0f1. Choose **Alder 
 | F2, then V | Enable or mute your microphone for this session. When enabled, talk normally near a partner. |
 | Hold right mouse | Use the radio at any distance. Release to put it away and return to nearby speech. |
 | E | Use the door, wall switch, car door or marked object in front of you. Confirm a choice while examining it. Press E again while seated to get out. The Route 6 timetable and ranger desk map also open the field map. |
-| M | Unfold or put away the illustrated map. Escape also puts it away. |
+| M | See the next location, distance and direction. Tab switches to the street directory. M folds the map. |
 | Tab while the map is open | Switch to the town directory or back to the field map. |
-| J | Review shared evidence. A/D browses the papers. Press J to return. |
+| J | Open the shared journal on the last main clue. A/D browses the papers. Press J to return. |
 | A/D and W/S | Change the selected answer or wheel, and turn the dial. Escape puts down a paper. |
 | F2 or Escape | Open the co-op controls or resume. |
 | F8 in solo | Switch between the walker and the [environment survey](AlderReach.md). Survey mode has its own camera controls. |
@@ -43,7 +45,7 @@ For a quick chase test in the Unity Editor, start Play mode in solo or host a se
 
 Walk speed is 2.1875 m/s and run speed is 5.8125 m/s after acceleration on level, dry-footed ground. Both speeds increased by 25%. The storm continues outdoors.
 
-Near the Route 6 shelter, try **153** and **155 River Road**. Aim at a front door from within 2.55 m and press **E** to swing it open. The small switches inside the doorway control the sitting room and kitchen. The bedroom and washroom have their own switches. Front and rear locks agree. **159 River Road** is a locked example. A locked handle rattles. [Leave a Light](Night.md) adds shared keys to five addresses and one car.
+Near the Route 6 shelter, try **153** and **155 River Road**. Aim at a front door from within 2.55 m and press **E** to swing it open. The small switches inside the doorway control the sitting room and kitchen. The bedroom and washroom have their own switches. Front and rear locks agree. **159 River Road** is a locked example. A locked handle rattles. [The Imitation](Night.md) adds shared keys to five addresses and one car.
 
 Go to the blue estate wagon outside Alder Market. Aim at either front side door or its glass, then press **E**. Move the mouse to look around the parked cabin. Press **E** again to step back out. The game checks the ground and headroom beside the car, then checks the opposite side if needed. A partner can use the other seat. Driving and animated car doors are outside this pass. The burgundy saloon on River Road is locked.
 
@@ -55,10 +57,10 @@ Both clients use the same storm and share the player's depth through four bits i
 
 ## Set up co-op
 
-Use the same game update on every computer. Choose one download per player.
+Use the same game update on every computer. The current update is for an existing Alder Reach co-op project.
 
-- **Existing co-op project** — Back up local edits and exit Play mode. Choose **Assets → Import Package → Custom Package** and select **Alder Reach - Red Signal.unitypackage**. If Unity asks, install or upgrade Multiplayer Services 2.5.1. Import all listed items. This cumulative update keeps the scene already on that computer.
-- **New player** — Extract **Alder Reach - Red Signal - Full Unity Project.zip** into a new folder. In Unity Hub, choose **Projects → Add → Add project from disk** and select the extracted `HorrorGame` folder.
+- **Existing co-op project** — Back up local edits and exit Play mode. Choose **Assets → Import Package → Custom Package** and select **Alder Reach - The Imitation.unitypackage**. If Unity asks, install or upgrade Multiplayer Services 2.5.1. Import all listed items. This cumulative update keeps the scene already on that computer.
+- **New player** — Extract **Alder Reach - Red Signal - Full Unity Project.zip** into a new folder. In Unity Hub, choose **Projects → Add → Add project from disk** and select the extracted `HorrorGame` folder. Then apply the update above before joining anyone.
 
 Open the project in **Unity 6000.7.0f1** with internet access for package downloads. Keep the existing Unity project link. Wait for compilation, choose **Alder Reach → Open the valley**, press Play and click the Game view.
 
@@ -77,7 +79,7 @@ Hosting or joining online starts anonymous Unity Authentication automatically. U
 1. The host presses **F2 → Local network (N) → Host LAN (H)**.
 2. Guests press **F2 → Local network (N)**, click the address field or press **Tab**, then enter the host's local IPv4 address. Choose **Join LAN** or press **Enter**. The default `127.0.0.1` only reaches the same computer.
 
-Both modes require Red Signal on all computers (protocol 12). LAN uses direct UDP on port 7777. Use a trusted local network. LAN has no transport encryption and requires no Relay connection or service sign-in.
+Both modes require The Imitation on all computers (protocol 13). LAN uses direct UDP on port 7777. Use a trusted local network. LAN has no transport encryption and requires no Relay connection or service sign-in.
 
 ## During either session
 

@@ -27,6 +27,7 @@ namespace Alder
         public bool InJournal {get;private set;}
         public bool Ending=>Progress.Ending!=0;
         public float EndingAt {get;private set;}
+        public float ReleaseTime=>Progress.Ending==3?23:12;
         public int Answer {get;private set;}
         public int Round {get;private set;}
         public int Wheel {get;private set;}
@@ -50,7 +51,7 @@ namespace Alder
             }
         }
 
-        void Awake(){game=GetComponent<AlderGame>();}
+        void Awake(){game=GetComponent<AlderGame>();ImitationPrint.Install(sites);}
         public void ResetRound()
         {
             if(!game)game=GetComponent<AlderGame>();
@@ -149,7 +150,8 @@ namespace Alder
             Dismiss();PageId=id;
             if(game.hardware && id!=ShedDial && id!=TallySlot && id!=ShelterSignal)game.hardware.Paper();
             game.Local.File(id,ReadOnly);
-            if(Options(id)==0&&!Progress.Done(id))Checking();
+            if(Options(id)==0&&Progress.CanUse(id)&&!Progress.Done(id))Checking();
+            if(id==TallySlot&&Progress.CanUse(id))GetComponent<NightScore>()?.PlayMill();
         }
         public void Dismiss(){
             InJournal=false;PageId=returnTo=Count;Answer=Wheel=0;waiting=0;Response=null;
@@ -160,7 +162,15 @@ namespace Alder
                 PageId=returnTo;returnTo=Count;InJournal=false;Response=null;return;
             }
             returnTo=PageId;InJournal=true;
-            if(PageId==Count||!Progress.Read(PageId))Browse(1);
+            if(PageId==Count||!Progress.Read(PageId)){
+                // Reopen on the last main lead, even if a teammate found unrelated papers later.
+                var lead=Progress.Lead;
+                if(lead==RelayTranscript)PageId=TallySlot;
+                else if(lead==TallySlot)PageId=DispatchFolio;
+                else if(lead!=Count&&lead>ShelterNotice)PageId=(Leaf)((int)lead-1);
+                if(PageId==Count||!Progress.Read(PageId))Browse(1);
+                else if(game.hardware)game.hardware.Paper();
+            }
             else if(game.hardware)game.hardware.Paper();
         }
         void Browse(int by){
@@ -174,7 +184,7 @@ namespace Alder
             }
         }
         public void Change(int step,bool vertical=false){
-            if(!Reading||step==0)return;
+            if(!Reading||step==0||!InJournal&&!Progress.CanUse(PageId))return;
             if(InJournal){Browse(step);return;}
             Response=null;
             if(PageId==ShedDial){
@@ -189,13 +199,13 @@ namespace Alder
             if(InJournal){Journal();return;}
             var i=PageId;
             if(Progress.Done(i)){Dismiss();return;}
+            if(!Progress.CanUse(i)){Dismiss();return;}
             if(Options(i)==0){
                 game.Local.File(i,ReadOnly);
                 if(!Progress.Done(i))Checking();
                 return;
             }
-            if(!Progress.CanUse(i)){Response=Missing(i);return;}
-            if((i==TallySlot||i==ShelterSignal)&&Answer==0){Dismiss();return;}
+            if(Exit(i)&&Answer==0){Dismiss();return;}
             var check=Progress;check.Record(i,Answer,Pattern,game.Local.BeamOn);
             if(!check.Done(i)){Response=Wrong(i);return;}
             game.Local.File(i,Answer);
@@ -204,7 +214,7 @@ namespace Alder
         void Checking(){
             waiting=Time.unscaledTime+1.8f;Response="Checking the record…";
         }
-        public void EndNotice(){if(IsFinale&&Clock-EndingAt>12)released=true;}
+        public void EndNotice(){if(IsFinale&&Clock-EndingAt>ReleaseTime)released=true;}
         public void OpenMap(){StreetMap=false;}
         public bool Handle(Keyboard k,bool focused){
             if(!game.Local)return false;
@@ -213,7 +223,7 @@ namespace Alder
             }
             if(waiting>0&&Time.unscaledTime>waiting){
                 waiting=0;
-                if(Reading&&!InJournal&&!Progress.Done(PageId))Response="Move closer and try again.";
+                if(Reading&&!InJournal&&!Progress.Done(PageId)&&Progress.CanUse(PageId))Response="Move closer and try again.";
             }
             if(!focused||k==null)return HoldingPage;
             if(IsFinale){

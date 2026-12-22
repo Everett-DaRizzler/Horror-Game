@@ -15,6 +15,7 @@ namespace Alder
         ReachPlayer spectator;
         float initialYaw,initialPitch;
         int state;
+        Vector3 doorway;
         MaterialPropertyBlock bulbColor;
         public void Rest(){
             state=0;spectator=null;
@@ -32,20 +33,29 @@ namespace Alder
             if(state==0){
                 state=1;
                 if(stop)lamps.gameObject.SetActive(true);
-                else sill.enabled=true;
-                var p=story.GetComponent<AlderGame>().Local;
-                var station=story.sites[(int)(stop?Leaf.ShelterSignal:Leaf.TallySlot)].Aim;
+                var game=story.GetComponent<AlderGame>();
+                var p=game.Local;
+                var id=stop?Leaf.ShelterSignal:story.Progress.Ending==2?Leaf.PumpLog:Leaf.RelayTranscript;
+                var station=story.sites[(int)id].Aim;
+                doorway=station+Vector3.up;
+                float nearest=18*18;
+                if(!stop)foreach(var door in game.access){
+                    if(!door||door.kind!=AccessPoint.Kind.Door)continue;
+                    float d=(station-door.Centre).sqrMagnitude;
+                    if(d>=nearest)continue;
+                    nearest=d;doorway=door.Centre+Vector3.up*.38f;
+                }
                 if(p&&(p.transform.position-station).sqrMagnitude<14&&!p.Seated){
                     spectator=p;initialYaw=p.Yaw;initialPitch=p.Pitch;
                 }
             }
             if(state==2)return;
-            if(t>7.15f){
+            if(t>(story.Progress.Ending==3?18.86f:7.15f)){
                 lamps.gameObject.SetActive(false);sill.enabled=false;
                 if(stop)foreach(var r in glass)r.enabled=false;
                 state=2;return;
             }
-            Vector3 target=window;
+            Vector3 target=doorway;
             if(stop){
                 float u=Clamp01(t/5.38f);
                 float distance=46*Pow(1-u,1.67f);
@@ -60,18 +70,12 @@ namespace Alder
                     beams[i].intensity=feed*(i==0?1530:1450);
                     beams[i].GetComponent<Renderer>().SetPropertyBlock(bulbColor);
                 }
-            }else{
-                sill.intensity=47*SmoothStep(0,1,InverseLerp(.57f,1.44f,t));
-                for(int j=0;j<glass.Length;j++){
-                    float progress=InverseLerp(1.91f,3.31f,t);
-                    bool show=j==0?t>1.32f:j==1?t>1.72f:j-1<=progress*(glass.Length-2);
-                    glass[j].enabled=show;
-                }
             }
             if(spectator&&story.IsFinale){
                 var d=target-spectator.transform.position-Vector3.up*1.692f;
                 var euler=Quaternion.LookRotation(d).eulerAngles;
-                float w=SmoothStep(0,1,InverseLerp(.16f,stop?1.72f:1.48f,t));
+                float start=stop?.16f:story.Progress.Ending==3?12.45f:1.56f;
+                float w=SmoothStep(0,1,InverseLerp(start,start+(stop?1.56f:.84f),t));
                 spectator.SetAim(LerpAngle(initialYaw,euler.y,w),Lerp(initialPitch,DeltaAngle(0,euler.x),w));
             }
         }

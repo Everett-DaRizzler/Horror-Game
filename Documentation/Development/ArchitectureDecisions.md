@@ -64,6 +64,12 @@ The user requested continuing pursuits through shelters, a distinct kill for eac
 
 A walker owns one cartridge for the life of its connection. The host checks selection, ownership, aim and ammunition and sweeps the initial arc. Clients reconstruct it from time, origin, velocity and impact. This bounds bandwidth and allows late joins. Moving a door after the shot cannot change that path. Night lighting, the atmospheric shader and clip mixing are local presentation. The scene and package dependencies remain unchanged.
 
+## December 22, 2026 • The Imitation
+
+The user chose this story and requested clear clues, one main ending and quieter alternatives. Keep the scene’s 23 anchor IDs and host-owned seen and solved masks. Use a single ordered route with a shared next lead. Visiting a later site records a sighting. It cannot award the next key early. Additional evidence can be found in any order. A single host-confirmed choice ends the search. Protocol 13 prevents older clients from interpreting the mill visit as a finished game.
+
+Preserve the furnished scene, project settings and mesh banks. Replace printed surfaces at runtime. Use the shared closing time for subtitle and audio timing. The practice tape uses synthetic voices and no microphone input. See [story](TheImitation.md), [testing](ImitationChecks.md) and [player instructions](Player.md).
+
 ## Decision record template
 For each significant decision, add:
 - ID and date

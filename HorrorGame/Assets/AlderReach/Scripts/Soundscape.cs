@@ -378,6 +378,10 @@ namespace Alder
             // Any audible teammate can lower the rain, including nearby speech.
             bool speaking = me && (me.Speaking || (me.voice && me.voice.PartnerLevel > .01f));
             float target = speaking ? .56f : me && me.Speed > .15f ? .91f : 1;
+            if(game&&game.inquiry&&game.inquiry.IsFinale){
+                var n=game.inquiry;
+                target=n.Progress.Ending==3&&n.Clock-n.EndingAt>=18.75f?0:.23f;
+            }
             duck = Lerp(duck,target,1-Exp(-dt*(target<duck ? 14 : 3)));
             float follow = 1-Exp(-dt*7.4f);
             Shelter=Lerp(Shelter,targetCover,follow);

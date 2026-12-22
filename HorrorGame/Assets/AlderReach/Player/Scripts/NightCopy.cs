@@ -4,97 +4,97 @@ namespace Alder
     {
         public static void Write()
         {
-            Note(Leaf.ShelterNotice, "Mill extra", "Alder Transit  /  November 7, 1996",
-                "Swing shift only. The 2:20 AM extra uses this stop.\n\nIf the driver misses you, sign the book at Alder Market across the road. Please dry your sleeves first. We lost half a page last night.",
-                "River Road  /  Route 6");
+            Note(Leaf.ShelterNotice, "Search notice", "Alder Reach  /  November 7, 1996",
+                "The town has gone quiet. Nobody has reported for the morning shift. All calls to the houses on River Road go unanswered.\n\nIf you're with the search party, sign in at Alder Market. It's right across the road.",
+                "Go to Alder Market. Read the list at the checkout.");
 
-            Note(Leaf.MarketRota, "Leave a light", "Alder Market  /  Thursday morning",
-                "The extra went right by. We're checking on the crew again.\n\nWEST  /  Spare keys at 153 River\nEAST  /  Start at 171 River\n\nOne light in the kitchen means everybody's home safe.",
-                "Please bring both carbon copies to 167 River.");
+            Note(Leaf.MarketRota, "The search list", "Alder Market  /  Volunteer desk",
+                "I crossed the Bells off the list when Len called. Then I remembered we took their phone out on Tuesday.\n\nStart at Ruth's house, 153 River Road. She left a key on the sitting room table.",
+                "153 River Road, sitting room. If you hear your name in the woods after dark, don't answer.");
 
-            Note(Leaf.WestLetter, "The Bells' spare", "153 River  /  West round",
-                "Let yourself in at 159 River. Len can't turn a wet key since the saw caught his hand. He knocks twice and the last two fingers drag.\n\nSee if the little paper house still has the brass tag in it.",
-                "Ruth");
+            Note(Leaf.WestLetter, "Waiting for Eli", "Ruth Pike  /  A note with a spare key",
+                "Mae rang the school to say she'd be late picking up Eli. His teacher put him on the line.\n\nI was at Mae's, watching Eli eat his soup. He turned his spoon over and held it to his ear.\n\nHe said, “Take your time, Mom.”",
+                "Take my key to 159 River Road. Find Eli's drawing in the bedroom.");
 
-            Note(Leaf.BedtimeDrawing, "Walk Dad home", "159 River  /  Yellow crayon",
-                "Give the soup a sun.\nGive the bathtub one so Dad can see his stitches.\n\nThe big chair and the pillow are asleep.\n\nLeave both suns up till he gets here.",
-                "I can do all four switches by myself.");
+            Note(Leaf.BedtimeDrawing, "Dad came home twice", "Eli Bell  /  Back of a crayon drawing",
+                "Two Dads. One has an extra arm. Four windows are colored in above them.\n\nKITCHEN and WASHROOM   /   ON\nSITTING ROOM and BEDROOM   /   OFF\n\nMom says if somebody comes home twice we leave.",
+                "Use E on the four wall switches here. Then check the paper house in the sitting room.");
 
-            Note(Leaf.PaperWindow, "Four little windows", "159 River  /  Folded grocery bag",
-                "Make the lights in the rooms match the drawing in the bedroom. Then look through the paper windows.\n\nThe brass tag fits a hook at 107 Cedar.",
-                "I keep finding it folded inside out.");
+            Note(Leaf.PaperWindow, "Four windows", "159 River Road  /  A paper house",
+                "Make the real lights match Eli's picture. Turn the kitchen and washroom ON. Leave the sitting room and bedroom OFF.\n\nThe paper says, “When the windows match, look for Dad's knock under the sill.”",
+                "Check the windows here. Take the tag to the key drawer in the sitting room at 107 Cedar.");
 
-            Note(Leaf.HookDrawer, "Spare keys", "107 Cedar  /  Inside the drawer",
-                "The numbers ran when the roof went. Match the tag from 159 River to a hook by the holes and the nicks.\n\nTake the spare to 111 Cedar. The west cards are there.",
-                "Feel along the edge. That's how Len does it.");
+            Note(Leaf.HookDrawer, "Len's knock", "107 Cedar Avenue  /  Spare keys",
+                "Len lost the use of two fingers at the mill. That's why his hand drags down the wood after the second tap.\n\nThe tag from the paper house says TWO TAPS AND A SCRAPE. Pick his knock to get the spare key.",
+                "Use the key at 111 Cedar Avenue. Mae left a note in the bedroom.");
 
-            Note(Leaf.StopTicket, "Back of a ticket", "Mill extra  /  Market due 2:20 AM",
-                "Nov 7, 2:14 AM. I was in our kitchen at 159 River peeling an apple. Len was out on the step. Tap tap scrape.\n\nHe got down on one knee to see in. Then the other. He was still too high.",
-                "Mae Bell");
+            Note(Leaf.StopTicket, "On the stairs", "Mae Bell  /  November 7, 2:14 AM",
+                "Len Bell, my husband, was upstairs singing Eli to sleep. He'd got to the part where I always come in.\n\nTwo taps and a scrape at the front door. I looked through the glass. There was Len, soaked through.\n\nHe sang my part.",
+                "I phoned it in. Check the police calls in the sitting room here at 111 Cedar.");
 
-            Note(Leaf.ClockCards, "Home calls", "111 Cedar  /  West round",
-                "Pull the card marked HOME before the bus was due at the market. The ticket in the bedroom has the time.\n\nBring both carbons to 167 River. The east round starts at 171 River.",
-                "Use a ballpoint. Press hard enough to dent the table.");
+            Note(Leaf.ClockCards, "The second call", "Alder County  /  Night dispatch",
+                "2:14 AM    Mae Bell reports her husband both upstairs and on the doorstep.\n\n2:16 AM    Another call from the same house. A woman whispers, “I'm outside my front door. I can see myself on the phone.”",
+                "Who did Mae see twice? Choose Len Bell. Take the next report at 171 River, sitting room.");
 
-            Note(Leaf.EastChit, "Tool chit", "171 River  /  East round",
-                "I left the spare for 175 River in the shed at 149 Cedar. Use the three stamps on this chit, left to right.\n\nI counted the blanks twice before I locked up.",
-                "PINE     /     MOON     /     AX");
+            Note(Leaf.EastChit, "One under the lamp", "171 River Road  /  Hal's notebook",
+                "Don't wave to the one under the streetlight. I raised one arm and it raised the wrong one. I tried again. It got it right.\n\nI hid the key to 175 River in the shed at 149 Cedar. The box code is 317.",
+                "Find the shed on the River Road side of 149 Cedar. Set the three wheels to 317.");
 
-            Note(Leaf.ShedDial, "Key cabinet", "149 Cedar  /  Tool shed",
-                "AX   6          PINE   4          MOON   9\n\nSet the wheels in the order stamped on the chit from 171 River.",
-                "All twelve blanks back. Somebody cut teeth in both ends.");
+            Note(Leaf.ShedDial, "The tool box", "149 Cedar Avenue  /  Inside the shed",
+                "Hal wrote the combination inside his notebook at 171 River. Three, one, seven.\n\nA second hand has scratched 317 in the lid. The numbers start out backwards. By the sixth row you can't tell the two hands apart.",
+                "Set 317. Use the key at 175 River Road. Read the bedroom log.");
 
-            Note(Leaf.OutboundSheet, "Rides out", "Mill gate  /  November 7",
-                "1:25 AM     FN 384\n1:40 AM     FN 349\n2:08 AM     FM 394\n\nHal, I'd know that one good brake light anywhere. Why'd you stop at every house on the way back?",
-                "Dee");
+            Note(Leaf.OutboundSheet, "The same truck", "Dee Kent  /  Gate log",
+                "1:25 AM   Hal took the truck over the bridge.\n1:27 AM   Hal took the truck over the bridge.\n\nPlate FN 384 both times. Same dead brake light. Same little wave. The second time I was watching for it. There was no driver.",
+                "Pick FN 384 on the key envelopes in this house's sitting room.");
 
-            Note(Leaf.PlateEnvelopes, "Rides back", "175 River  /  Key envelopes",
-                "One truck made it onto both lists. Match a plate here to the sheet in the bedroom.\n\nIt's the Cedar 20 behind 149 Cedar, opposite the shed. Check under the visor.",
-                "Spare ignition keys  /  Please return by daylight");
+            Note(Leaf.PlateEnvelopes, "Hal's keys", "175 River Road  /  Three envelopes",
+                "I wrote the plate twice. FN 384. Take that key.\n\nHal's truck is parked behind 149 Cedar on the opposite side from the shed. Get into either front seat and look under the visor.",
+                "Choose FN 384. Go behind 149 Cedar and press E to enter the truck.");
 
-            Note(Leaf.VisorLetter, "Under the visor", "Cedar 20  /  FN 384",
-                "Dee, I kept stopping because I thought I was dragging somebody. Four fingers hooked over the passenger glass all the way from the bridge.\n\nI wound the window down. The hand stayed up.",
-                "Hal  /  Your key to 183 River is in here too.");
+            Note(Leaf.VisorLetter, "Under the visor", "Hal Moss  /  A note to Dee",
+                "I heard your voice from the back seat, asking me to stop. You called me Minnow. You haven't called me that since we buried the dog.\n\nI checked the mirror. The back seat was empty. The seat belt was pulling tight.",
+                "Take the key to 183 River Road. Find Dee's note in the bedroom.");
 
-            Note(Leaf.TracingNote, "Back of a time slip", "183 River  /  Folded in quarters",
-                "Nov 7, 2:14 AM. Inside 159 River. Mae on the front step doing my knock. Got the drag just right.\n\nI put my bad hand flat against the door. I could feel her fitting her fingers between mine.",
-                "Len Bell");
+            Note(Leaf.TracingNote, "Family photograph", "Dee Kent  /  Written on the back",
+                "The Bells in the yard. And there they all are again, between the trees. The ones by the house are looking at the camera. The ones in the trees are looking at the Bells.\n\nDad dated this print 1961. Eli is six years old.",
+                "Use your flashlight on the tracing in this sitting room. Scroll to it and turn it on with F.");
 
-            Note(Leaf.Tracing, "Pressure marks", "183 River  /  East round",
-                "The rain took the ink. Lay this down. Switch on your flashlight and look again. The pen left dents you can read.\n\nThe west round starts at 153 River. Bring both copies to 167. The key's in the fold.",
-                "On the last line the pen went right through the pad.");
+            Note(Leaf.Tracing, "What the pen left", "183 River Road  /  Tracing paper",
+                "Someone tore the top sheet off the pad. The pen left deep grooves and an impression of a key.\n\nPut this down. Aim your lit flashlight at the page and press E. Choose Read the hidden message.",
+                "The key is folded into the corner. Use it at 167 River Road, sitting room.");
 
-            Note(Leaf.DispatchFolio, "One ticket left", "167 River  /  Mill extra",
-                "WEST   07 Ira Cole     14 Mae Bell     12 Jo Park\nEAST    08 Hal Moss   13 Dee Kent    14 Len Bell\n\nWhich seat went to two riders?",
-                "Call the extra back at Route 6 or close the run at the mill.");
+            Note(Leaf.DispatchFolio, "Jo's diary", "Jo Park  /  Last entry, November 7",
+                "My friends are going to the mill tonight. Ruth heard the voices of our search party there, practicing our names. We haven't even sent the search party out yet.\n\nThey're taking a recorder. If they don't come back, look in the mill tally office.",
+                "Whose voices did Ruth hear? Choose Our search party. Cross the bridge east and turn north to the mill.");
 
-            Note(Leaf.ShelterSignal, "Request a pickup", "Route 6  /  Mill extra",
-                "Put the last ticket under the spring clip to call the bus back for anyone still waiting.\n\nPlease slide it in from the side. There's a strip of wet coat lining caught in the spring.",
-                "One request per shift");
+            Note(Leaf.ShelterSignal, "Call back", "Alder Transit  /  Route 6 shelter",
+                "The spring clip is for a return trip. A damp scrap under it has a list of names with every one crossed out.\n\nIn tiny letters at the bottom, “We've already sent these people home.”",
+                "A sketch of a bus. Every window is filled in with pencil.");
 
-            Note(Leaf.TallySlot, "All home", "Mill tally office  /  Night returns",
-                "File the last ticket here to close the run. All riders will be marked home. No bus will be sent back.\n\nKeep your fingers clear. The last slip came back through with two fingernail marks in it.",
-                "Push until the catch takes.");
+            Note(Leaf.TallySlot, "Take seven", "Mill tally office  /  Tape transcript",
+                "FIRST TAKE    A breath. “Search.”\nFOURTH TAKE    “This is the search party.”\nSEVENTH TAKE    My voice. Even the little cough I do before pressing the button.\n\nRuth wrote, “The radio here is dead. Call for help from North Spur Relay.”",
+                "Go east past the mill turnoff. Take the ridge road north to North Spur Relay. Transmit for help.");
 
-            Note(Leaf.HallRegister, "Window checks", "Community Hall  /  November 6",
-                "Ruth Pike   /   River Road\nDee Kent   /   Cedar Avenue\n\nI'll count from Hemlock Lookout. Please quit counting porch lights. Half those bulbs come on for a raccoon.",
-                "Ask for the fire log if you want my count.");
+            Note(Leaf.HallRegister, "All seats empty", "Community Hall  /  Evacuation register",
+                "The last bus left empty. I checked beneath the seats myself.\n\nAt the end of the street the springs settled all at once, like everybody sat down together.\n\nThe fire watcher had a good view from Hemlock Lookout.",
+                "Across the seating chart someone has drawn a spring clip.");
 
-            Note(Leaf.LookoutLog, "Fire log", "Hemlock Lookout  /  November 7",
-                "1:51 AM. Break in the fog over River Road. Watched a long shape bend down at each kitchen window. A light came on each time it straightened up.\n\nAt the last house it kept straightening up.",
-                "Called North Spur Relay at 1:56.");
+            Note(Leaf.LookoutLog, "The return trip", "Hemlock Lookout  /  Fire watch",
+                "Through the scope I counted every face on the bus. Same order as the names at Community Hall.\n\nWhen it passed under the trees, the faces stayed behind. All that went on down the hill was the light.",
+                "A pencil rubbing of the clip at Route 6. The mill stamp fits the worn spot.");
 
-            Note(Leaf.RelayTranscript, "Tape counter 038", "North Spur Relay  /  Rewind slowly",
-                "Two taps on the station door. Long scrape.\n\nAt half speed you can hear it coming up the ridge. Dozens of tries, all a little off.\n\nBy the time they reach the door it sounds like one hand.",
-                "Side B  /  Leave this one out of the bulk eraser.");
+            Note(Leaf.RelayTranscript, "Open channel", "North Spur Relay  /  Emergency frequency",
+                "The line to county dispatch is clear. There's a faint sound on the carrier. A whole roomful of people drawing breath at the same time.\n\nThe operator's card says to give your location and wait for confirmation.",
+                "Choose Transmit for help to contact the outside world and finish the search.");
 
-            Note(Leaf.PumpLog, "Intake walk", "Pump House  /  Shift log",
-                "Checked the grating for driftwood. Knocked twice with the wrench. Got two back from underneath.\n\nWent along tapping each panel. Halfway out I lifted the wrench and held it there. The knocks went on ahead of me.",
-                "North Spur Relay wants the exact spacing.");
+            Note(Leaf.PumpLog, "The intake", "Pump House  /  Service log",
+                "The knocking used to stop when I closed the intake. Now it moves from the pipe to the door.\n\nI wedged the valve open. For the last three nights it's stayed down there practicing.",
+                "Two marks in the paint. A ranger's badge and the stamp from the mill tally office.");
 
-            Note(Leaf.RangerReport, "Track sketch", "Ranger Office  /  Fern Creek",
-                "Boot track in the mud beyond the footbridge. One broken heel, right side. Measured three strides before I lost it in the salal.\n\nFive feet. Eight feet. Eleven feet.\n\nSame little crescent out of the heel.",
-                "Copy to North Spur Relay");
+            Note(Leaf.RangerReport, "The hollow pipe", "Ranger Office  /  Fern Creek",
+                "Followed a barefoot track out of the river. Five toes on the first print. Six on the second. By the pump house it was wearing my boots.\n\nI tapped the intake pipe with my ring. Something tapped back with my wedding date.",
+                "The valve is circled. Under it, “After the mill goes quiet.”");
         }
     }
 }

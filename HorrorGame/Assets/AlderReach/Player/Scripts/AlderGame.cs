@@ -175,7 +175,7 @@ namespace Alder
             session=go.AddComponent<NetworkManager>();
             session.NetworkConfig=new NetworkConfig{
                 PlayerPrefab=player.gameObject,NetworkTransport=transport,TickRate=30,
-                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=12};
+                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=13};
             try{configure(transport);}
             catch(Exception)
             {
@@ -298,6 +298,7 @@ namespace Alder
             if(Local&&Local.Incapacitated){wasOn=false;prompt=null;return;}
             if(k!=null&&k.f8Key.wasPressedThisFrame&&!session&&!RelayBusy){Survey(!Surveying);return;}
             if(Surveying)return;
+            if(inquiry&&inquiry.IsFinale&&menu&&!connecting&&!RelayBusy)SetMenu(false);
             if(inquiry&&!menu&&inquiry.Handle(k,focused)){
                 wasOn=false;prompt=null;
                 bool talking=focused&&m!=null&&m.rightButton.isPressed&&!inquiry.IsFinale;
@@ -425,7 +426,7 @@ namespace Alder
                 }
                 return;
             }
-            if(inquiry&&!menu&&inquiry.Draw(w,h)){VoiceLine(w,h);return;}
+            if(inquiry&&!menu&&inquiry.Draw(w,h)){if(!inquiry.IsFinale)VoiceLine(w,h);return;}
             if(MapVisible&&chart)
             {
                 Fill(new Rect(0,0,w,h),new Color(.015f,.018f,.016f,.8f));
@@ -434,6 +435,7 @@ namespace Alder
                 float x=Mathf.Min(w*.923f,h*.887f*aspect),y=x/aspect;
                 var r=new Rect(.5f*(w-x),.5f*(h-y),x,y);
                 GUI.DrawTexture(r,chart,ScaleMode.StretchToFill);
+                if(inquiry&&!inquiry.Ending)inquiry.MapLead(w,r.y);
                 GUI.Label(new Rect(r.x,r.yMax+1,x,25),inquiry?"M   /   Fold map          TAB   /   Street directory":"M   /   Fold map",caption);VoiceLine(w,h);return;
             }
             if(menu){DrawMenu(w,h);return;}

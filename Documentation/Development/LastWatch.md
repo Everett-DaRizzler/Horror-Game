@@ -1,5 +1,7 @@
 # Last Watch
 
+> Historical release. The current investigation is [The Imitation](TheImitation.md). See [its checks](ImitationChecks.md) for the current version.
+
 December 17, 2026 · Alder Reach · Unity 6000.7.0f1 · original LAN protocol 10
 
 ## Playing together
