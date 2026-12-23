@@ -94,6 +94,7 @@ namespace Alder
         bool started;
         Matrix4x4[][] matrices;
         int[] sizes;
+        Bounds[] bounds;
         RenderParams parameters;
         AlderGame game;
 
@@ -110,7 +111,11 @@ namespace Alder
             foreach(var r in surfaces)if(r!=null&&r.surface)receiver[r.surface]=r;
             matrices=new Matrix4x4[pieces.Length][];
             sizes=new int[pieces.Length];
-            for(int i=0;i<pieces.Length;i++)matrices[i]=new Matrix4x4[Batch];
+            bounds=new Bounds[pieces.Length];
+            for(int i=0;i<pieces.Length;i++){
+                matrices[i]=new Matrix4x4[Batch];
+                bounds[i]=pieces[i].bounds;
+            }
             game=eye.GetComponent<AlderGame>();
             parameters=new RenderParams(finish){
                 camera=eye,layer=gameObject.layer,shadowCastingMode=ShadowCastingMode.Off,
@@ -118,9 +123,11 @@ namespace Alder
                 motionVectorMode=MotionVectorGenerationMode.Camera
             };
             started=false;
+            RenderPipelineManager.beginCameraRendering+=Paint;
         }
         void OnDisable()
         {
+            RenderPipelineManager.beginCameraRendering-=Paint;
             receiver.Clear();resident.Clear();pending.Clear();free.Clear();remove.Clear();
             matrices=null;sizes=null;started=false;Drawn=Airborne=Batches=0;
         }
@@ -327,18 +334,25 @@ namespace Alder
             var cell=new Vector2Int(FloorToInt(at.x/CellSize),FloorToInt(at.z/CellSize));
             bool moved=!started||(cell-centre).sqrMagnitude>9;
             if(!started||centre!=cell)Shift(cell);
-            started=true;Drawn=Airborne=Batches=Probes=0;
+            started=true;Probes=0;
             int jobs=moved?13:4;
             while(next<pending.Count&&jobs-->0){
                 var id=pending[next++];
                 var plot=free.Count==0?new Plot():free.Pop();
                 Populate(id,plot);resident.Add(id,plot);
             }
+        }
+        void Paint(ScriptableRenderContext context,Camera camera)
+        {
+            if(camera!=eye||!started||matrices==null||!isActiveAndEnabled)return;
+            var at=eye.transform.position;
+            Drawn=Airborne=Batches=0;
             GeometryUtility.CalculateFrustumPlanes(eye,planes);
             float now=game&&game.Session&&game.Session.IsListening?(float)game.Session.ServerTime.Time:Time.time;
             foreach(var pair in resident){
                 var plot=pair.Value;
-                if(!GeometryUtility.TestPlanesAABB(planes,plot.bounds))continue;
+                int mask=VegetationClip.Crossings(planes,in plot.bounds);
+                if(mask<0)continue;
                 if(plot.fall&&wind>.001f)Fall(plot,at,now);
                 foreach(var item in plot.items){
                     var d=item.point-at;
@@ -347,6 +361,7 @@ namespace Alder
                     var matrix=item.matrix;
                     float taper=Clamp01((reach-Sqrt(distance))*.33f);
                     if(taper<1)Shrink(ref matrix,taper);
+                    if(mask!=0&&!VegetationClip.Visible(planes,mask,in bounds[item.mesh],in matrix,.14f))continue;
                     Add(item.mesh,matrix);
                 }
             }

@@ -13,7 +13,7 @@ namespace Alder
         public PlayerPose body;
         public SkinnedMeshRenderer fingers,expression;
         public SkinnedMeshRenderer[] garments;
-        float faceTime,nextBlink=2.7f,lastWet=-1;
+        float faceTime,nextBlink=2.7f;
         public Renderer[] hideInside;
         public Light beam;
         public Renderer lens;
@@ -68,6 +68,8 @@ namespace Alder
         public void Bind(AlderGame session,bool owner)
         {
             game=session; Local=owner;ready=true;
+            WetPortrait.Install(this,game);
+            foley.BindWeather(this,game);
             if(game.hardware)game.hardware.FitTorch(foley);
             motor.enabled=owner;
             if(owner)waterways=FindObjectsByType<RiverFlow>();
@@ -209,20 +211,7 @@ namespace Alder
                 float syllable=.43f+.26f*Sin(faceTime*25.7f)+.19f*Sin(faceTime*38);
                 expression.SetBlendShapeWeight(1,Max(100*Clamp01((draw-.84f)/.16f)*syllable,voice.VoiceLevel*48)+effort*9);
             }
-            if(game&&game.Wetness!=lastWet)
-            {
-                lastWet=game.Wetness;
-                var block=new MaterialPropertyBlock();
-                block.SetFloat("_SmoothnessRemapMin",.159f*lastWet);
-                block.SetColor("_BaseColor",Color.Lerp(Color.white,new Color(.78f,.80f,.81f),lastWet));
-                foreach(var r in garments)
-                {
-                    var mats=r.sharedMaterials;
-                    for(int j=0;j<mats.Length;j++)
-                        if(mats[j].HasProperty("_MaskMap")&&mats[j].GetTexture("_MaskMap"))
-                            r.SetPropertyBlock(block,j);
-                }
-            }
+            UpdateFieldKit(dt);
             if(Incapacitated)body.Slump(Collapse);
             beam.enabled=BeamOn&&(!game||!game.Surveying);
             lens.enabled=beam.enabled;

@@ -1,10 +1,24 @@
 # Implementation Status
 
-Last updated on December 22, 2026.
+Last updated on December 23, 2026.
 
 ## Current milestone
 
 The Alder Reach environment is available in Unity. See [Alder Reach](AlderReach.md) for the scene, controls, asset layout, build tools, and limitations. The equipped scene starts in first person. See [the player handoff](Player.md) for controls, co-op setup and test boundaries. The creative requirements remain in [Game Requirements](../GameRequirements.md).
+
+## Flare respawn
+
+Each walker starts and respawns with one cartridge. Firing replaces any previous signal from that walker. `ReachSignal.cs` uses existing protocol 13 timestamps. Update all peers with the [single-script package](Player.md#set-up-co-op). The original checks below describe earlier releases.
+
+In Unity Play Mode, 19 solo checks and 18 local multiplayer checks passed. Solo tests advanced the game clock and triggered catches through the gameplay code. A host, a guest and a late joiner on one computer verified independent ammo, duplicate request rejection and replacement beacons. No live Relay or separate computers were used in this pass.
+
+## Performance
+
+The [performance report](Performance.md) covers the December 23 optimization and measured frame rates. Open the main HorrorGame project for the current revision. This pass keeps the five-player protocol at 13. Previous handoffs describe historical packages and captures that have since been retired. Other computers need the updated project files to get these improvements.
+
+## Downpour
+
+The [visual and motion pass](Downpour.md) updates the playable walker, first-person equipment, rain, vegetation, rooms, industrial sites, creature motion and environmental sound. Use the cumulative Downpour package on an existing family co-op project. The five-player protocol remains 13. The handoff lists the measured editor performance, test coverage and limitations.
 
 ## The Imitation
 

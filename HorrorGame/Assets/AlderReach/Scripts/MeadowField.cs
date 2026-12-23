@@ -57,6 +57,7 @@ namespace Alder
         readonly Dictionary<Vector2Int,List<Edge>> paths=new Dictionary<Vector2Int,List<Edge>>();
         Matrix4x4[][] batches;
         int[] counts;
+        Bounds[] bounds;
         RenderParams render;
         bool ready;
         int previousX=int.MinValue,previousZ=int.MinValue;
@@ -84,7 +85,11 @@ namespace Alder
             receivers=new HashSet<Collider>(soil);
             batches=new Matrix4x4[cohorts.Length][];
             counts=new int[batches.Length];
-            for(int i=0;i<batches.Length;i++)batches[i]=new Matrix4x4[Capacity];
+            bounds=new Bounds[cohorts.Length];
+            for(int i=0;i<batches.Length;i++){
+                batches[i]=new Matrix4x4[Capacity];
+                bounds[i]=cohorts[i].bounds;
+            }
             paths.Clear();
             foreach(var e in edges){
                 var b=e.a+e.delta;float r=e.width+4.21f;
@@ -272,12 +277,14 @@ namespace Alder
             counts[k]=0;Batches++;
         }
 
-        void Add(int k,Matrix4x4 m,float h)
+        bool Add(int k,Matrix4x4 m,float h,int mask)
         {
-            if(h<.023f)return;
+            if(h<.023f)return false;
             m.m01*=h;m.m11*=h;m.m21*=h;
+            if(mask!=0&&!VegetationClip.Visible(frustum,mask,in bounds[k],in m,.45f))return false;
             batches[k][counts[k]++]=m;
             if(counts[k]>=Capacity)Flush(k);
+            return true;
         }
 
         static float Fade(float square,float inner,float outer)
@@ -291,19 +298,23 @@ namespace Alder
             Drawn=0;Batches=0;
             GeometryUtility.CalculateFrustumPlanes(cam,frustum);
             Vector3 eye=cam.transform.position;
-            float time=Application.isPlaying?Time.time:0;
+            bool playing=Application.isPlaying;
+            bool blowing=playing&&wind>0;
+            float time=playing?Time.time:0;
             render=new RenderParams(foliage){camera=cam,shadowCastingMode=ShadowCastingMode.Off,
                 receiveShadows=true,lightProbeUsage=LightProbeUsage.Off,motionVectorMode=MotionVectorGenerationMode.Camera};
             for(int i=0;i<plots.Length;i++){
                 var plot=plots[i];
-                if(plot.count==0||!GeometryUtility.TestPlanesAABB(frustum,plot.bounds))continue;
+                if(plot.count==0)continue;
+                int mask=VegetationClip.Crossings(frustum,in plot.bounds);
+                if(mask<0)continue;
                 for(int j=0;j<plot.count;j++){
-                    var root=plot.roots[j];var m=root.matrix;
+                    ref readonly var root=ref plot.roots[j];var m=root.matrix;
                     float a=m.m03-eye.x,b=m.m13-eye.y,c=m.m23-eye.z;
                     float d=a*a+b*b+c*c;
                     if(d>=4761)continue;
                     float sq=d*root.variation;
-                    if(sq<1849&&wind>0&&Application.isPlaying){
+                    if(sq<1849&&blowing){
                         float squeeze=.64f+.34f*Sin(time*1.52f-m.m03*.382f-m.m23*.138f)
                             +.182f*Sin(time*3.882f+m.m23*.87f-m.m03*.243f);
                         float lean=wind*root.flex*Abs(m.m11)*squeeze*Fade(sq,961,1849);
@@ -311,10 +322,10 @@ namespace Alder
                     }
                     // These are additive cohorts, not swapping LOD meshes. The same
                     // distant fans stay present when approaching at a walking pace.
-                    Add(root.model+2,m,height*Fade(d,2652,4761));
-                    if(sq<1296)Add(root.model+1,m,height*Fade(sq,492,1296));
-                    if(sq<256)Add(root.model,m,height*Fade(sq,88,256));
-                    Drawn++;
+                    bool visible=Add(root.model+2,m,height*Fade(d,2652,4761),mask);
+                    if(sq<1296)visible|=Add(root.model+1,m,height*Fade(sq,492,1296),mask);
+                    if(sq<256)visible|=Add(root.model,m,height*Fade(sq,88,256),mask);
+                    if(visible)Drawn++;
                 }
             }
             for(int i=0;i<counts.Length;i++)Flush(i);
@@ -327,14 +338,20 @@ namespace Alder
                 // Follow the editable scene when a level artist works off the main camera.
                 Fill(cam.transform.position);Paint(cam);
             }
-            else if(Application.isPlaying&&cam.cameraType==CameraType.SceneView)Paint(cam);
+            else if(Application.isPlaying&&(cam==view||cam.cameraType==CameraType.SceneView)){
+                double start=Time.realtimeSinceStartupAsDouble;
+                Paint(cam);
+                if(cam==view)UpdateMilliseconds+=(float)((Time.realtimeSinceStartupAsDouble-start)*1000);
+            }
         }
 
         void LateUpdate()
         {
             if(!ready||!view||!Application.isPlaying)return;
             double start=Time.realtimeSinceStartupAsDouble;
-            Fill(view.transform.position);Paint(view);
+            // Per-camera instance draws belong to the frame being rendered.
+            // LateUpdate only advances the streamed plant inventory.
+            Fill(view.transform.position);
             UpdateMilliseconds=(float)((Time.realtimeSinceStartupAsDouble-start)*1000);
         }
     }

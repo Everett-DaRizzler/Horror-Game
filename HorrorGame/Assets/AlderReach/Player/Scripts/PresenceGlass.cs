@@ -63,6 +63,7 @@ namespace Alder
             foreach(var set in glass)if(set.car==car)return (side<0?1u:2u)<<set.offset;
             return 0;
         }
+        internal bool SideOpen(AccessPoint car,int side)=>(pose.broken&Pane(car,side))!=0;
         void Glazing(uint mask){
             if(mask==applied)return;
             foreach(var set in glass){

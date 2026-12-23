@@ -7,6 +7,53 @@ namespace Alder
     {
         sealed partial class Growth
         {
+            // Added to the primary figure only. The bonded lip turns inward at
+            // the corners. Weight the folds between the skull and lower hinge.
+            void Hinge()
+            {
+                var h=a.head;
+                joints.Add(h);
+                joints.Add(a.jaw);
+                float Mouth(float r) => -.078f+.051f*Ease((r-.16f)/1.17f)-.013f*Bell(r+.48f,.46f)
+                    +.031f*Ease((Abs(r)-.8f)/1.2f)+.0025f*Sin(9*r+.43f);
+                void Bind(int first,int columns,int rows)
+                {
+                    for(int i=first;i<skin.Count;i++){
+                        float v=((i-first)/(columns+1))/(float)rows;
+                        float t=Ease(v);
+                        skin[i]=t>.5f?new BoneWeight{boneIndex0=1,weight0=t,boneIndex1=0,weight1=1-t}:
+                            new BoneWeight{boneIndex0=0,weight0=1-t,boneIndex1=1,weight1=t};
+                    }
+                }
+                int start=skin.Count;
+                Sheet(h,bark,96,21,(u,v)=>{
+                    float r=Lerp(-.89f,1.35f,u), flap=.5f+.5f*Cos(29*r+.67f*Sin(v*5)+.17f*Sin(r*11));
+                    float edge=1-Sine(u);
+                    float groove=.0061f*Square(flap)*Sine(v);
+                    float y=Mouth(r)+.014f-.033f*v;
+                    float z=.023f+(.087f+.007f*edge+.007f*(1-v))*Cos(r)+groove;
+                    return P(.082f*Sin(r)-.002f,y,z-.013f*Square(Sine(u))*Sine(v));
+                },.93f,.34f);
+                Bind(start,96,21);
+                for(int i=0;i<27;i++)
+                {
+                    float r=Lerp(-.719f,1.19f,(i+.5f)/27f);
+                    if(Abs(r)<.37f&&i%4!=0)continue;
+                    var b=P(.08f*Sin(r)-.002f,Mouth(r),.023f+.091f*Cos(r));
+                    start=skin.Count;
+                    float size=Rand(.00062f,.0022f);
+                    Cord(h,i%3==0?fold:bark,v=>b+P(.003f*Sin(4*v+i),.008f-.024f*v,
+                        -.004f*Sin(PI*v)+.003f*Cos(16*r)),size,10,5,.52f);
+                    Bind(start,5,10);
+                }
+                // Small pale flakes recede into the upper fold at the split.
+                for(int j=0;j<9;j++){
+                    float r=.41f+j*.067f;
+                    var p=P(.079f*Sin(r),Mouth(r)+.004f,.021f+.092f*Cos(r));
+                    Thorn(h,wax,p,p+P(.001f,-.002f,.003f),p+P(.002f,-.004f-.003f*Cos(14*j),0),.0013f,6,5);
+                }
+            }
+
             // A hollow, two-piece casing with the hinge high at the back. The lens
             // sits under the lips of the opening and only reflects existing light.
             void Veil()
@@ -21,7 +68,9 @@ namespace Alder
                     Vector3 Shell(float u,float v)
                     {
                         float k=Sine(v);
-                        float split=.049f+.214f*Bell(v-.556f,.213f)+.022f*Sin(v*21+2*s);
+                        float damage=.041f*Bell(v-.732f-.055f*s,.023f)+.036f*Bell(v-.387f+.063f*s,.017f);
+                        float split=.049f+.214f*Bell(v-.556f,.213f)+.022f*Sin(v*21+2*s)
+                            +.008f*Sin(v*71+s)+damage;
                         float phi=Lerp(split,PI,u);
                         float flutes=.009f*Pow(.5f+.5f*Cos(21*phi+3*v),4)
                             +.003f*Sin(47*phi+7*v+.5f*Sin(19*v));
@@ -31,8 +80,20 @@ namespace Alder
                             -.072f*k*Square(Sin(phi))+.004f*Sin(6*phi)*k,
                             .048f-.07f*v+z*Cos(phi)+.054f*(1-k));
                     }
-                    Sheet(h,wax,82,43,Shell,1.39f,1.54f,false,s<0);
-                    Cord(h,horn,t=>Shell(0,t),.0078f,46,8,.29f);
+                    Sheet(h,wax,88,73,Shell,1.39f,1.54f,false,s<0);
+                    // Turn the exposed lip under the shell. Folds disappear into
+                    // the dark socket instead of terminating at a paper edge.
+                    Sheet(h,fold,8,73,(u,v)=>Shell(0,v)+P(-s*.014f*Sine(u),.004f*Sin(33*v)*u,
+                        -.028f*u-.035f*u*u)*Sine(v),.089f,1.49f,false,s>0);
+                    Cord(h,horn,t=>Shell(0,t),.0064f,73,8,.29f);
+                    for(int i=0;i<37;i++)
+                    {
+                        float root=.18f+i*.0171f+.0049f*Sin(i*29+s);
+                        float width=.009f+.016f*Square(Sin(37*i));
+                        float sweep=.038f*Cos(3.491f*i+s);
+                        Cord(h,i%3==2?horn:fold,v=>Shell(.0013f+v*width,root+v*sweep)+
+                            P(.00039f*s,0,.0012f),.0014f+.0011f*Sin(i*.9f),10,4,.048f);
+                    }
                     for(int i=0;i<10;i++)
                     {
                         float angle=.023f+.087f*i;
@@ -97,12 +158,13 @@ namespace Alder
                 Knot(a.head,recess,P(0,-.057f,.129f),P(.124f,.086f,.063f),29,17);
                 // Scalloped cartilage swept down and inwards behind the teeth.
                 for(int j=0;j<5;j++){
-                    float size=1-.137f*j, z=.216f-j*.0048f;
-                    Cord(a.head,j%2==0?fold:bark,t=>{
+                    float size=1-.132f*j, z=.212f-j*.0048f;
+                    Cord(a.head,j%2==0?bark:fold,t=>{
                         float r=Tau*t;
-                        return P(.114f*Sin(r)*size,-.071f+.075f*Cos(r)*size,
-                            z+.003f*Sin(11*r)-.028f*Square(Sin(r)));
-                    },.0082f-.0006f*j,80,7,1);
+                        float scallop=.004f*Sin(29*r+j*.8f)+.0047f*Sin(7*r+.4f*j);
+                        return P((.114f+scallop)*Sin(r)*size,-.071f+(.075f+scallop)*Cos(r)*size,
+                            z+.005f*Sin(11*r)+.005f*Sin(4*r)-.028f*Square(Sin(r)));
+                    },.0056f-.0005f*j,137,7,1);
                 }
                 for(int j=0;j<29;j++){
                     float r=Tau*j/29f;
@@ -110,6 +172,13 @@ namespace Alder
                     var delta=P(-.036f*Sin(r+.37f),-.027f*Cos(r+.37f),-.009f);
                     Thorn(a.head,j%3==0?lining:fold,start,start+.48f*delta+P(0,0,.014f),
                         start+delta*(.8f+.21f*Sin(17*r)),.0054f,9,6);
+                }
+                for(int j=0;j<57;j++){
+                    float r=Tau*(j+.21f*Sin(23*j))/57f;
+                    var baseRib=P(.115f*Sin(r),-.071f+.074f*Cos(r),.201f-.027f*Square(Sin(r)));
+                    var tip=P(.087f*Sin(r+.08f),-.072f+.052f*Cos(r+.08f),.205f-.014f*Square(Sin(r)));
+                    var centre=Vector3.Lerp(baseRib,tip,.43f)+P(0,.001f,.015f+.007f*Sin(j*9));
+                    Thorn(a.head,j%3==0?lining:bark,baseRib,centre,tip,.0049f+.0012f*Sin(9*j),12,6);
                 }
                 Knot(a.head,bark,P(0,.048f,.013f),P(.164f,.178f,.213f),31,25);
                 for(int half=0;half<2;half++)
@@ -131,17 +200,33 @@ namespace Alder
                         return P(p.x*w,p.y+v*sign*(upper?.151f:.093f)+.003f*Sin(x*13)*Sine(v),
                             .019f+(p.z-.019f)*Pow(w,upper?1.61f:.41f)+.004f*Cos(x*22+v*4));
                     }
-                    Sheet(joint,upper?fold:wax,76,19,Bill,1.78f,.42f,false,!upper);
-                    Cord(joint,lining,Gum,.014f,62,8,1);
+                    Sheet(joint,upper?fold:wax,94,23,Bill,1.78f,.42f,false,!upper);
+                    // Scallop over each socket. The inside doubles back into
+                    // the palate where notches between teeth expose the rim.
+                    Vector3 Edge(float u,float v)
+                    {
+                        var p=Gum(u);
+                        float t=u*27-(upper?.23f:.73f),r=PI*(u-.5f);
+                        float ridge=.5f+.5f*Cos(Tau*t+.41f*Sin(9*u));
+                        float arc=v*4.2f-1.43f;
+                        float thick=.009f+.005f*ridge+.0019f*Sin(51*u+4*v);
+                        float rise=sign*(Sin(arc)*thick+.0021f*Sin(t*2.5f)-.004f*ridge);
+                        return p+P(Sin(r)*thick*Cos(arc),rise,Cos(r)*thick*Cos(arc));
+                    }
+                    Sheet(joint,lining,142,13,Edge,1.35f,.16f,false,!upper);
                     for(int i=0;i<27;i++)
                     {
                         if(i==(upper?6:19))continue;
                         float t=(i+(upper?.23f:.73f))/27;
+                        t+=.0052f*Sin(23.1f*i+sign);
                         var p=Gum(t);
                         float length=Rand(.034f,.061f)+.062f*Bell(Abs(t-.5f)-.223f,.054f);
-                        var d=P(-p.x*.119f,-sign*length,-.012f);
+                        if(i%9==4)length*=.45f;
+                        var d=P(-p.x*.119f+.007f*Sin(37*i+sign),-sign*length,-.012f+.008f*Cos(22*i));
+                        Cord(joint,i%4==0?bark:fold,v=>Edge(t+(v-.5f)*.028f,.052f+.43f*Sine(v)),
+                            .0023f,13,5,.52f);
                         Thorn(joint,horn,p,p+d*.41f+P(.01f*(t-.5f),0,.024f),
-                            p+d,Rand(.0064f,.0102f),11,7);
+                            p+d,Rand(.0064f,.0102f),14,9);
                         var behind=p+P(-p.x*.108f,0,-.019f);
                         Thorn(joint,wax,behind,behind+d*.35f,behind+d*.77f,.0041f,7,5);
                     }
@@ -152,13 +237,23 @@ namespace Alder
                     // Serrated orbital arches fan back from the exposed bridge.
                     Vector3 Scale(float u,float v)
                     {
-                        float phi=.063f+u*1.61f;
-                        float arc=.034f+v*1.527f;
+                        float phi=-.003f+u*1.671f;
+                        float arc=-.103f+v*1.664f+.027f*Sin(21*phi+s)*Square(1-v);
                         float rib=.019f*Pow(.5f+.5f*Cos(38*phi+2.7f*arc),5);
                         return P(s*(.184f+rib)*Sin(phi)*Cos(arc),.039f+(.214f+rib)*Sin(arc)-
                             .063f*Sin(phi)*Sine(v),.026f+(.227f+rib)*Cos(phi)*Cos(arc));
                     }
-                    Sheet(a.head,wax,64,28,Scale,.77f,.94f,false,s<0);
+                    Sheet(a.head,wax,84,36,Scale,.77f,1.06f,false,s<0);
+                    // Return the scalloped plate into the maxilla. A narrow
+                    // overlapping row gives the incisor roots a second shell.
+                    Sheet(a.head,fold,84,5,(u,v)=>Vector3.Lerp(Scale(u,0),Scale(u,.036f)-P(s*.011f,.005f,.044f),v),
+                        .78f,.116f,false,s>0);
+                    for(int i=0;i<15;i++){
+                        float x=.012f+.047f*i;
+                        var p=Scale(x,.012f);
+                        Thorn(a.head,i%3==0?fold:horn,p,Scale(x+.009f,.108f)+P(.003f*s,.004f,.006f),
+                            Scale(x+.033f,.211f),.0047f,10,6,.53f);
+                    }
                     for(int j=0;j<12;j++)
                     {
                         float u=(j+.4f)/12;
@@ -166,8 +261,10 @@ namespace Alder
                             Rand(.005f,.009f),14,7,.14f);
                     }
                     // A narrow overlapping median plate covers the seam to the brow.
-                    Cord(a.head,fold,v=>Scale(.013f,.043f+.875f*v)+P(-s*.008f,.006f,.012f),
-                        .019f,21,8,.28f);
+                    Cord(a.head,fold,v=>Scale(.047f,.035f+.875f*v)+
+                        P(-s*.004f,.006f,.009f-.044f*Bell(v,.067f)),.012f,37,10,.18f);
+                    Knot(a.head,horn,Scale(.033f,.077f)+P(-s*.006f,-.007f,-.006f),
+                        P(.015f,.021f,.014f),14,12,12*s);
                     for(int j=0;j<4;j++)
                     {
                         var tip=Scale(.06f,.291f+j*.149f);
@@ -234,9 +331,10 @@ namespace Alder
                 for(int j=0;j<22;j++){
                     float phase=Tau*j/22;
                     Cord(h,j%3==0?lining:fold,t=>{
-                        float r=phase+.91f*t, scale=1-.74f*t;
-                        return P(.066f*Sin(r)*scale,.005f+.084f*Cos(r)*scale,
-                            .193f+.022f*Sine(t)+.006f*Cos(7*r));
+                        float r=phase+.91f*t+.089f*Sin(phase*7)*Sine(t);
+                        float scale=1-(.712f+.099f*Sin(phase*11+1.2f))*t;
+                        return P(.063f*Sin(r)*scale+.005f*t,.005f+.086f*Cos(r)*scale,
+                            .193f+.025f*Sine(t)+.006f*Cos(7*r));
                     },.0062f,22,7,.18f);
                 }
                 for(int i=0;i<9;i++)
@@ -249,14 +347,21 @@ namespace Alder
                 // Short irregular radial lamellae leave an unlit inner membrane.
                 for(int i=0;i<69;i++)
                 {
-                    float b=Tau*i/69;
+                    float b=Tau*i/69+.016f*Cos(i*27);
                     float tip=Rand(.34f,.72f);
                     Cord(h,i%4==0?fold:bark,v=>{
-                        float phase=b+.293f*v;
+                        float phase=b+.293f*v+.063f*Sin(35*b)*v;
                         float r=Lerp(1,tip,v);
                         return P(.128f*r*Sin(phase),.008f+.172f*r*Cos(phase),
-                            .146f+.088f*Sine(v*.78f));
-                    },Rand(.005f,.014f),13,6,.22f);
+                            .136f+(.083f+.008f*Sin(b*13))*Sine(v*.78f));
+                    },Rand(.005f,.014f),16,7,.18f);
+                    if(i%2==0){
+                        var baseRib=P(.115f*Sin(b),.008f+.159f*Cos(b),.133f);
+                        float arc=b+.177f;
+                        var midRib=P(.106f*Sin(arc),.008f+.148f*Cos(arc),.233f);
+                        var endRib=P(.078f*Sin(arc+.23f),.008f+.099f*Cos(arc+.23f),.209f+.017f*Sin(b*9));
+                        Thorn(h,i%5==0?horn:lining,baseRib,midRib,endRib,.0036f,12,6,.78f);
+                    }
                 }
                 for(int i=0;i<23;i++)
                 {
@@ -285,7 +390,16 @@ namespace Alder
                     }
                     Sheet(ear,lining,148,26,(u,v)=>Dish(u,Lerp(.014f,1,v)),4,.82f,true,s<0);
                     Sheet(ear,coat,148,18,(u,v)=>Dish(u,Lerp(.014f,1,v))+P(0,0,-.008f),4,.85f,true,s>0);
-                    Cord(ear,wax,t=>Dish(t,1)+P(0,0,-.003f),.012f,195,8,1);
+                    Sheet(ear,fold,148,4,(u,v)=>Dish(u,.995f+.005f*Sine(v))+P(0,0,-.008f*v),
+                        3.96f,.086f,true,s>0);
+                    Cord(ear,wax,t=>Dish(t,1)+P(0,0,-.003f),.009f,217,8,1);
+                    for(int i=0;i<30;i++){
+                        float u=(i+.31f+.14f*Sin(i*1.72f))/30;
+                        float riseAt=.23f+.08f*Cos(19*i+s);
+                        float span=.52f+.18f*Sin(i*7+2*s);
+                        Cord(ear,i%7!=0?fold:horn,v=>Dish(u+.0084f*Sin(3*v+2*u),
+                            riseAt+span*v)+P(0,0,.0026f),.0029f,21,5,.18f);
+                    }
                     Knot(ear,recess,P(.026f,.023f,.005f),P(.072f,.092f,.056f),20,14);
                     for(int i=0;i<32;i++)
                     {

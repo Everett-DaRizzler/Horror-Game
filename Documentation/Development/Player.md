@@ -4,6 +4,8 @@ Open the repository’s `HorrorGame` folder in Unity 6000.7.0f1. Choose **Alder 
 
 Read the orange search notice at the shelter and the list at the checkout across the road. See [The Imitation](Night.md) for controls and [the walkthrough](Walkthrough.md) for spoilers.
 
+[Downpour](Downpour.md) updates the walker and the storm. In first person, watch the right cuff and the fingers around the radio. To see facial motion, stand close to a teammate. Take a few steps inside Alder Market after crossing the wet street. The water carried indoors fades with each step.
+
 ## Controls
 
 | Input | Action |
@@ -29,7 +31,7 @@ The camera follows the local player. The owner sees the arms, equipment and lowe
 
 ## Red Signal
 
-Each player starts with one shot. Death leaves that cartridge spent. A new connection creates a new walker with a fresh cartridge. Aim above the treetops for the longest sightline. Rain, roofs and mountains can hide a flare. The red light burns for up to 18 seconds. The count appears only with the pistol out.
+You get one flare at the start and one each time you respawn. Unused flares never stack. Once you fire, the pistol stays empty until you die and return to the shelter. Your teammates keep their own ammo. Aim above the treetops for the longest sightline. Rain, roofs and mountains can hide a flare. The red light burns for up to 18 seconds. The count appears only with the pistol out.
 
 During an active hunt, a closed door can buy time. A pursuer can open doors or smash a viable front window, climb in and follow you from room to room. An occupied car can also be breached. The heartbeat belongs to the targeted walker. After a catch the same creature can go after someone else. The victim returns to Route 6 with the investigation intact. The close-up and its sound arrive suddenly. Start with the volume low.
 
@@ -57,9 +59,9 @@ Both clients use the same storm and share the player's depth through four bits i
 
 ## Set up co-op
 
-Use the same game update on every computer. The current update is for an existing Alder Reach co-op project.
+Use the same game update on every computer. For the December 23 flare change, open an existing protocol 13 project, exit Play mode and choose **Assets → Import Package → Custom Package**. Select **Alder Reach - Flare Respawn.unitypackage** and import `ReachSignal.cs` on each computer that needs the update. The package contains only the flare script. The older setup steps below describe the original co-op distribution.
 
-- **Existing co-op project** — Back up local edits and exit Play mode. Choose **Assets → Import Package → Custom Package** and select **Alder Reach - The Imitation.unitypackage**. If Unity asks, install or upgrade Multiplayer Services 2.5.1. Import all listed items. This cumulative update keeps the scene already on that computer.
+- **Existing co-op project** — Back up local edits and exit Play mode. Choose **Assets → Import Package → Custom Package** and select **Alder Reach - Downpour.unitypackage**. If Unity asks, install or upgrade Multiplayer Services 2.5.1. Import all listed items. This cumulative update keeps the scene already on that computer.
 - **New player** — Extract **Alder Reach - Red Signal - Full Unity Project.zip** into a new folder. In Unity Hub, choose **Projects → Add → Add project from disk** and select the extracted `HorrorGame` folder. Then apply the update above before joining anyone.
 
 Open the project in **Unity 6000.7.0f1** with internet access for package downloads. Keep the existing Unity project link. Wait for compilation, choose **Alder Reach → Open the valley**, press Play and click the Game view.
@@ -111,4 +113,4 @@ Two Netcode managers in the same editor connected through separate Unity Transpo
 
 A generated test signal crossed the radio in both directions and reached the playback buffer. In the final run each receiver accepted 22 packets and decoded 7,040 samples. Separate codec tests covered loss, reordering and buffer reset. Neither a physical microphone nor a second computer was used. The clips have not been evaluated on the player's sound system.
 
-The full-detail model is 495,712 triangles per instance. Performance, production level-of-detail meshes, remote network conditions and standalone builds remain unverified. The face and clothing approximate the approved photos, with procedural movement and facial poses. The [latest verification](NightChecks.md) includes the corrected startup scene and two rendered editors on the same machine.
+The original full-detail model measured 495,712 triangles per instance before the [Downpour changes](Downpour.md). Performance, production level-of-detail meshes, remote network conditions and standalone builds remain unverified. The face and clothing approximate the approved photos, with procedural movement and facial poses. The [latest verification](NightChecks.md) includes the corrected startup scene and two rendered editors on the same machine.

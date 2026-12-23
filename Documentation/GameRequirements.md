@@ -60,7 +60,7 @@ Current approved direction:
 - Single-player and co-op for two to five players.
 - Flashlight can be switched on and off.
 - Flashlight battery does not deplete.
-- Scroll to exchange the flashlight for a one-shot flare gun. Left click fires along the view. Give every player a bright red signal, a visible streak at long range and illumination on impact.
+- Scroll to exchange the flashlight for a flare gun. Left click fires along the view. Each player gets one shot at the start and one on every respawn. Unused shots never stack. Give every player a bright red signal, a visible streak at long range and illumination on impact.
 - Walk at 2.1875 m/s on clear, level ground. Hold Shift to run at 5.8125 m/s without stamina depletion. Keep jumping, water resistance and movement-responsive breathing. No health bar.
 - Places to hide.
 - Players can enter furnished homes, public buildings and parked cars. Pressing E opens and closes hinged doors, operates room switches, and enters or leaves front seats. Some houses and vehicles start locked.
@@ -104,6 +104,7 @@ Mechanics should support vulnerability, exploration, and cooperation rather than
 - Let the score build suspense and leave room for quiet. Use varied sounds for doors, switches and cars. Sound should not constantly announce threats or over-explain what is happening.
 
 ## 10. Visual and technical quality
+- Judge the playable slice at walking distance, in first person and from a teammate’s view. Compare the same camera angles with photographic concepts and review the walker, hands, clothing and gear in motion. Wet ground, foliage, windows and indoor sound should respond to movement and shelter.
 - Aim for grounded, believable realism rather than stylized or exaggerated horror.
 - Geometry, proportions, surface detail, lighting, materials, weather, animation, and sound must work together.
 - Build reusable systems and documented pipelines.

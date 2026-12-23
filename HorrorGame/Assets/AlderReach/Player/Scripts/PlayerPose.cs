@@ -38,6 +38,10 @@ namespace Alder
         bool ready, first = true, wasGrounded;
         float phase, effortPhase, slowPhase, move, run, air, shock, lastVertical, turn, directionYaw;
         float wade, brace, swim, stroke;
+        float settle, loading, weight, torsoTurn, gaitStride, gaitSupport;
+        float idleTilt, acceleration, accelerationSide, hipYield;
+        Side pivoting;
+        float pivotTime, pivotDuration;
         public float SwimWeight => swim;
         public float WadingWeight => wade * (1f - swim);
         Vector2 travel;
@@ -47,7 +51,7 @@ namespace Alder
             public readonly float sign;
             public Transform up, fore, hand, thigh, shin, ankle, toe;
             public Vector3 shoulder, locked, floorNormal;
-            public float floor, clearance;
+            public float floor, clearance, pivotYaw, pivotHeight, legReach;
             public bool supporting;
             public Side(float direction) { sign = direction; }
 
@@ -62,6 +66,7 @@ namespace Alder
                 toe = body.Bone(prefix + "Toe");
                 if (!up || !fore || !hand || !thigh || !shin || !ankle || !toe) return false;
                 shoulder = up.localPosition;
+                legReach = shin.localPosition.magnitude + ankle.localPosition.magnitude - .002f;
                 supporting = false;
                 floor = clearance = 0;
                 floorNormal = Vector3.up;
@@ -93,6 +98,12 @@ namespace Alder
             hipRest = hips.localPosition;
             first = true;
             phase = .185f;
+            // Separate the rest rhythms of partners sharing this rig. No random
+            // numbers or per-frame network traffic are needed.
+            var player = ownRoot.GetComponent<ReachPlayer>();
+            float offset = player && player.IsSpawned ? (player.OwnerClientId % 13) * 2.4f : 0f;
+            slowPhase = Mathf.Repeat(offset, Tau);
+            effortPhase = Mathf.Repeat(offset * .62f, Tau);
             return true;
         }
 
@@ -106,12 +117,6 @@ namespace Alder
         Vector3 Local(Transform t) => rig.InverseTransformPoint(t.position);
         Quaternion World(Quaternion q) => rig.rotation * q;
 
-        /// <summary>
-        /// Velocity is local metres per second in the XZ plane. Pitch is positive down.
-        /// radioT is linear travel time from holstered to speaking. dt is seconds.
-        /// waterDepth is the surface height in metres above the controller base.
-        /// Read contact pulses immediately after this call, once per simulated frame.
-        /// </summary>
         internal void Slump(float t)
         {
             if(!hips)return;
@@ -129,6 +134,12 @@ namespace Alder
             chest.localRotation*=Quaternion.Euler(18*t,0,-11*t);
             head.localRotation*=Quaternion.Euler(21*t,-8*t,5*t);
         }
+        /// <summary>
+        /// Velocity is local metres per second in the XZ plane. Pitch is positive down.
+        /// radioT is linear travel time from holstered to speaking. dt is seconds.
+        /// waterDepth is the surface height in metres above the controller base.
+        /// Read contact pulses immediately after this call, once per simulated frame.
+        /// </summary>
         public void Pose(Vector2 localVelocity, bool grounded, float verticalVelocity, float pitch,
             float radioT, float exertion, bool firstPerson, float dt, float waterDepth = 0f)
         {
@@ -154,6 +165,12 @@ namespace Alder
             run = Mathf.Lerp(run, sprintTarget, change);
             travel = Vector2.Lerp(travel, localVelocity, change);
             Vector2 dir = travel.sqrMagnitude > .0001f ? travel.normalized : Vector2.up;
+            // The difference between the controller and its trailing body
+            // velocity drives short weight transfers into a start or a stop.
+            Vector2 changeOfPace = Vector2.ClampMagnitude(localVelocity - travel, 1f);
+            float catchUp = reset ? 1f : Follow(10.5f, elapsed);
+            acceleration = Mathf.Lerp(acceleration, changeOfPace.y, catchUp);
+            accelerationSide = Mathf.Lerp(accelerationSide, changeOfPace.x, catchUp);
             // Support, rather than just depth, distinguishes a high step over
             // a flooded ledge from the first kick after stepping off it.
             float immerse = reset ? 1f : Follow(12f, elapsed);
@@ -167,27 +184,36 @@ namespace Alder
             float drive = Smooth(.08f, 1.32f, travel.magnitude);
             float frequency = .59f + .49f * drive + .055f * exertion;
             stroke = Mathf.Repeat(stroke + Tau * elapsed * frequency, Tau);
-            float yawRate = reset || elapsed < .0001f ? 0 :
-                Mathf.DeltaAngle(previousRotation.eulerAngles.y, rig.eulerAngles.y) / elapsed;
-            turn = Mathf.Lerp(turn, Mathf.Clamp(yawRate / 155f, -1, 1), Follow(12f, elapsed));
+            float yawDelta = reset ? 0f : Mathf.DeltaAngle(previousRotation.eulerAngles.y, rig.eulerAngles.y);
+            float yawRate = elapsed < .0001f ? 0 : yawDelta / elapsed;
+            turn = Mathf.Lerp(turn, Mathf.Clamp(yawRate / 155f, -1, 1), reset ? 1f : Follow(12f, elapsed));
+            Pivot(yawDelta, elapsed, reset || seated || !grounded, speed > .18f);
+            float trail = -.38f * turn * move + .5f * (left.pivotYaw + right.pivotYaw);
+            torsoTurn = Mathf.Lerp(torsoTurn, Mathf.Clamp(trail, -19f, 19f), reset ? 1f : Follow(14f, elapsed));
             directionYaw = Mathf.Lerp(directionYaw, 21f * dir.x * Mathf.Clamp(dir.y * 2.5f, -1, 1),
                 reset ? 1f : Follow(8.5f, elapsed));
             float groundTravel = (rig.position - previousPosition).magnitude;
             bool allowLock = !reset && groundTravel > .0003f && groundTravel < .44f;
             previousRotation = rig.rotation;
             previousPosition = rig.position;
-            if (!reset && grounded && !wasGrounded)
-                shock = Mathf.Clamp01((-lastVertical - 1.25f) / 5.9f) * (1f - wade);
-            if (reset) shock = 0f;
-            shock *= Mathf.Exp(-10f * elapsed);
+            // Compress into a landing before recovering. The response peaks at
+            // about 55 ms regardless of the display or network update interval.
+            if (!reset && grounded && !wasGrounded && !seated)
+                loading = Mathf.Clamp01((-lastVertical - 1.25f) / 5.9f) * (1f - wade);
+            if (reset || seated) loading = shock = 0f;
+            float decay = Mathf.Exp(-18f * elapsed);
+            shock = (shock + loading * elapsed * 45f) * decay;
+            loading *= decay;
             lastVertical = verticalVelocity;
             air = Mathf.Lerp(air, grounded ? 0f : 1f, reset ? 1f : Follow(grounded ? 22f : 11f, elapsed));
 
             // Contact cadence and stance fraction both change with speed. As running
             // replaces walking, the short interval of double support becomes flight.
             float steps = Mathf.Min(speed / .275f,
-                Mathf.Lerp(1.15f + Mathf.Min(speed, ReachPlayer.WalkSpeed) * .53f, 3.53f, sprintTarget));
+                Mathf.Lerp(1.19f + Mathf.Min(speed, ReachPlayer.WalkSpeed) * .627f, 3.34f, sprintTarget));
             steps *= 1f - .115f * wade * (1f - run);
+            float lateral = dir.x * dir.x;
+            steps *= 1f + .119f * lateral;
             float prev = phase;
             if (grounded) phase = Mathf.Repeat(phase + .5f * steps * elapsed, 1f);
             if (!reset && grounded && wasGrounded && speed > .16f)
@@ -197,18 +223,32 @@ namespace Alder
             }
             wasGrounded = grounded;
             float cycleLength = 2f * speed / Mathf.Max(.1f, steps);
-            float stance = Mathf.Min(Mathf.Lerp(.558f, .29f, run),
-                Mathf.Lerp(.765f, .867f, run) / Mathf.Max(.5f, cycleLength));
-            float stride = Mathf.Min(.87f, cycleLength * stance);
+            // At full walking pace keep the first heel down until the next
+            // heel arrives. At speed the shorter stance leaves a flight phase.
+            float supportLength = Mathf.Lerp(.869f, .903f, run);
+            float stance = Mathf.Min(Mathf.Lerp(.568f, .292f, run),
+                supportLength / Mathf.Max(.5f, cycleLength));
+            // Shorter, quicker side steps allow full-speed travel under a
+            // planted boot without crossing the legs or sliding the stance foot.
+            stance *= 1f - .466f * lateral - .087f * Mathf.Max(0f, -dir.y);
+            float geometric = reset ? 1f : Follow(23f, elapsed);
+            gaitSupport = Mathf.Lerp(gaitSupport, stance, geometric);
+            gaitStride = Mathf.Lerp(gaitStride, Mathf.Min(.908f, cycleLength * stance), geometric);
             float gait = move * (1f - air) * (1f - swim);
             effortPhase = Mathf.Repeat(effortPhase + Tau * elapsed * Mathf.Lerp(.228f, .695f, exertion), Tau);
             slowPhase = Mathf.Repeat(slowPhase + elapsed * .84f, Tau);
             float breath = Mathf.Sin(effortPhase) + .12f * Mathf.Sin(effortPhase * 2f);
+            settle = (1f - move) * (1f - air) * (1f - wade);
+            float bias = .77f + .17f * Mathf.Sin(slowPhase) + .06f * Mathf.Sin(2f * slowPhase + .8f);
+            weight = settle * bias;
+            idleTilt = settle * Mathf.Sin(slowPhase * 2f - .5f);
             float sway = Mathf.Sin(phase * Tau);
             float opposing = Mathf.Cos(phase * Tau);
-            float dip = -Mathf.Cos(phase * 2f * Tau - .53f);
+            float dip = -Mathf.Cos(phase * 2f * Tau - .64f);
             float bounce = dip * gait;
             float lean = gait * (3.4f + 8.4f * run + 4.6f * wade) * dir.y;
+            lean += (4.7f * acceleration + 2.07f * settle + 2.1f * exertion * (1f - run))
+                * (1f - air);
             float thrust = drive * dir.y;
             float roll = swim * (3.1f * Mathf.Sin(stroke - .32f) - 4.9f * drive * dir.x);
             float scull = swim * Mathf.Sin(stroke * 2f - .73f);
@@ -218,30 +258,45 @@ namespace Alder
             bob = bounce * (.011f + .011f * run) + breath * (.0016f + exertion * .003f) - shock * .034f;
             bob += .0068f * scull;
 
-            FootPose a = FootTarget(left, phase, stance, stride, dir, grounded,
+            FootPose a = FootTarget(left, phase, gaitSupport, gaitStride, dir, grounded,
                 verticalVelocity, allowLock, reset, elapsed);
-            FootPose b = FootTarget(right, Mathf.Repeat(phase + .5f, 1f), stance, stride, dir,
+            FootPose b = FootTarget(right, Mathf.Repeat(phase + .5f, 1f), gaitSupport, gaitStride, dir,
                 grounded, verticalVelocity, allowLock, reset, elapsed);
             float uneven = Mathf.Clamp(Mathf.Min(left.floor, right.floor), -.12f, .01f) * (1f - air);
             float drop = -.013f - gait * (.039f + .023f * run) +
                 bounce * (.023f + .018f * run) - .078f * shock + uneven;
+            drop -= gait * (.008f + .018f * Mathf.Abs(dir.x) + .012f * Mathf.Max(0f, -dir.y));
             hips.localPosition = hipRest + new Vector3(
-                -.022f * sway * gait + Mathf.Sin(slowPhase) * .004f * (1 - move) + .006f * roll,
-                drop + .002f * breath + .013f * scull - .023f * swim,
-                -.015f * shock - swim * (.044f + .117f * thrust));
+                -.024f * sway * gait - weight * .051f + .006f * roll - .012f * accelerationSide,
+                drop + .002f * breath + .013f * scull - .023f * swim - .004f * weight,
+                -.015f * shock - swim * (.044f + .117f * thrust) - .009f * settle - .016f * acceleration);
             float hipYaw = move * directionYaw + opposing * gait * dir.y * (5f + 3f * run);
             hipYaw += swim * (5.7f * Mathf.Sin(stroke + .42f) - 3.1f * turn);
-            hips.localRotation = Quaternion.Euler(lean * .28f, hipYaw, gait * sway * 2.5f + .45f * roll);
+            float hipsTrail = torsoTurn - weight * 3.8f;
+            hips.localRotation = Quaternion.Euler(lean * .28f, hipYaw + hipsTrail,
+                gait * sway * 2.5f + .45f * roll - 2.48f * weight);
             spine.localRotation = Quaternion.Euler(lean * .38f + 8f * shock + pitch * .067f,
-                -.64f * hipYaw, -gait * sway * 1.8f - dir.x * gait * 3.3f + .34f * roll);
+                -.64f * hipYaw - .43f * hipsTrail, -gait * sway * 1.8f - dir.x * gait * 3.3f +
+                .34f * roll + 1.84f * weight - accelerationSide * 3.2f);
             float reach = Smooth(0, .23f, t) * (1f - Smooth(.39f, .71f, t));
             float talk = Smooth(.64f, 1, t);
             chest.localRotation = Quaternion.Euler(lean * .34f + pitch * .084f +
-                breath * (.41f + exertion * .61f) - reach * 4.2f, -.86f * hipYaw - turn * 3f -
-                8.2f * reach + 3f * talk, -.51f * sway * gait + 3f * reach + .21f * roll);
-            neck.localRotation = Quaternion.Euler(.146f * pitch + 2f * talk, turn * 2f, -1.3f * reach);
-            head.rotation = World(Quaternion.Euler(pitch * .69f + 3.9f * talk + .48f * breath,
-                -5.2f * talk + 2.5f * turn, -1.5f * talk));
+                breath * (.47f + exertion * .83f) - reach * 4.2f, -.86f * hipYaw - turn * 3f -
+                8.2f * reach + 3f * talk - .38f * hipsTrail + 5.1f * weight,
+                -.51f * sway * gait + 3f * reach + .21f * roll + 2.45f * weight + .42f * idleTilt);
+            neck.localRotation = Quaternion.Euler(.146f * pitch + 2f * talk + .87f * settle,
+                turn * 2f - .16f * torsoTurn, -1.3f * reach - .37f * weight);
+            // The head steadies the gaze as the shoulders counter-rotate. These
+            // rotations only affect the visible rig. Input still controls aim.
+            head.rotation = World(Quaternion.Euler(pitch * .69f + 3.9f * talk + .48f * breath +
+                1.32f * settle + .45f * idleTilt + 3.65f * shock,
+                -5.2f * talk + 2.5f * turn + settle * Mathf.Sin(slowPhase) * 1.06f,
+                -1.5f * talk + .56f * idleTilt - .95f * turn - .43f * sway * gait));
+            // Let the pelvis settle for a low step or a long reach, then
+            // recover smoothly. The adjustment stays out of the camera path.
+            float needed = grounded && !seated ? Mathf.Max(LowerFor(left, a), LowerFor(right, b)) : 0f;
+            hipYield = reset || seated ? needed : Mathf.Max(needed, hipYield - .28f * elapsed);
+            hips.localPosition += Vector3.down * hipYield;
             if (seated)
             {
                 // Fold knees around the column. Anchor hips to the cushion, and
@@ -271,19 +326,66 @@ namespace Alder
             first = false;
         }
 
+        // In a small look-around both boots remain on their original marks.
+        // During a longer turn the trailing foot unweights and steps, then the
+        // other catches up. Neither the controller nor the camera is rotated.
+        void Pivot(float delta, float dt, bool reset, bool travelling)
+        {
+            if (reset || travelling)
+            {
+                float keep = reset ? 0f : Mathf.Exp(-20f * dt);
+                left.pivotYaw *= keep;
+                right.pivotYaw *= keep;
+                left.pivotHeight *= keep;
+                right.pivotHeight *= keep;
+                pivoting = null;
+                return;
+            }
+            left.pivotYaw = Mathf.Clamp(left.pivotYaw - delta, -38f, 38f);
+            right.pivotYaw = Mathf.Clamp(right.pivotYaw - delta, -38f, 38f);
+            if (pivoting == null)
+            {
+                float l = Mathf.Abs(left.pivotYaw), r = Mathf.Abs(right.pivotYaw);
+                if (Mathf.Max(l, r) < 19f) return;
+                pivoting = Mathf.Abs(l - r) < 1f ? (left.pivotYaw < 0f ? right : left)
+                    : (l > r ? left : right);
+                pivotTime = 0f;
+                pivotDuration = Mathf.Lerp(.205f, .122f, Smooth(50f, 230f, Mathf.Abs(delta) / Mathf.Max(dt, .001f)));
+            }
+            float remaining = 1f - Smooth(0f, 1f, pivotTime);
+            pivotTime = Mathf.Min(1f, pivotTime + dt / pivotDuration);
+            pivoting.pivotYaw *= (1f - Smooth(0f, 1f, pivotTime)) / Mathf.Max(.0001f, remaining);
+            float lift = Mathf.Sin(pivotTime * Mathf.PI);
+            pivoting.pivotHeight = lift * lift * .033f;
+            if (pivotTime >= 1f)
+            {
+                pivoting.pivotHeight = pivoting.pivotYaw = 0f;
+                pivoting = null;
+            }
+        }
+
         struct FootPose
         {
             public Vector3 ankle;
             public Quaternion rotation;
-            public float toe;
+            public float toe, contact;
+        }
+
+        float LowerFor(Side leg, FootPose target)
+        {
+            if (target.contact <= 0f) return 0f;
+            Vector3 extent = Local(leg.thigh) - target.ankle;
+            float heightSq = leg.legReach * leg.legReach - extent.x * extent.x - extent.z * extent.z;
+            float excess = extent.y - Mathf.Sqrt(Mathf.Max(0f, heightSq));
+            return target.contact * Mathf.Clamp(excess, 0f, .046f);
         }
 
         // The stance foot stays planted. Probe ahead of the swinging toe for
         // shallow cobbles, ignoring players, loose flotsam and trigger volumes.
-        float WadeClearance(Side s, Vector3 foot, Vector2 dir, float swing, float dt, bool reset)
+        float StepClearance(Side s, Vector3 foot, Vector2 dir, float swing, float dt, bool reset)
         {
             if (reset) s.clearance = 0;
-            if (wade <= .02f || swim > .2f || move < .12f || swing <= 0f)
+            if (swim > .2f || move < .12f || swing <= 0f || seated)
             {
                 s.clearance = 0;
                 return 0;
@@ -299,9 +401,9 @@ namespace Alder
                     hit.rigidbody || hit.transform.IsChildOf(ownRoot)) continue;
                 rise = Mathf.Max(rise, rig.InverseTransformPoint(hit.point).y - s.floor);
             }
-            float target = Mathf.Clamp(rise, 0f, .144f);
+            float target = Mathf.Clamp(rise, 0f, Mathf.Lerp(.081f, .144f, wade));
             s.clearance = Mathf.Lerp(s.clearance, target, Follow(target > s.clearance ? 31f : 11f, dt));
-            return wade * (.091f + s.clearance);
+            return wade * .091f + s.clearance;
         }
 
         FootPose FootTarget(Side s, float cycle, float stance, float stride, Vector2 dir,
@@ -310,12 +412,22 @@ namespace Alder
             bool plant = cycle < stance;
             float support = Mathf.Clamp01(cycle / stance);
             float swing = Mathf.InverseLerp(stance, 1f, cycle);
-            float advance = plant ? .44f - support : Smooth(0f, 1f, swing) - .56f;
+            // Carry the ankle's rearward velocity through lift-off and let it
+            // start travelling back before contact, instead of stopping at each end.
+            float recovery = Mathf.Min(1.5f, (1f - stance) / stance) *
+                swing * (1f - swing) * (2f * swing - 1f);
+            float strikePoint = .45f + .012f * run + .035f * Mathf.Max(0f, -dir.y);
+            float advance = strikePoint + (plant ? -support : Smooth(0f, 1f, swing) - 1f + recovery);
             float track = advance * stride * move;
-            Vector3 foot = new Vector3(s.sign * .109f + dir.x * track, 0, dir.y * track);
+            float lateral = Mathf.Abs(dir.x) * move;
+            float width = .109f + (s.sign > 0f ? .016f : .005f) * settle + .113f * lateral;
+            float stagger = s.sign * (settle * .052f + .055f * dir.x * move);
+            Vector3 foot = new Vector3(s.sign * width + dir.x * track,
+                0f, dir.y * track + stagger);
+            foot = Quaternion.Euler(0f, s.pivotYaw, 0f) * foot;
             // Keep both legs on their own side. Side-stepping opens and then closes
             // the stance instead of driving a knee through the planted leg.
-            foot.x = s.sign * Mathf.Max(.049f, s.sign * foot.x);
+            foot.x = s.sign * Mathf.Max(.057f, s.sign * foot.x);
             bool supportNow = grounded && plant && move > .35f;
             Vector3 nominal = rig.TransformPoint(foot);
             if (supportNow && s.supporting && allowLock)
@@ -324,7 +436,7 @@ namespace Alder
                 correction.y = 0;
                 foot += rig.InverseTransformVector(correction) *
                     (1 - Smooth(.72f, 1f, support)) * (1 - Mathf.Abs(turn) * .62f);
-                foot.x = s.sign * Mathf.Max(.045f, s.sign * foot.x);
+                foot.x = s.sign * Mathf.Max(.053f, s.sign * foot.x);
             }
             else s.locked = nominal;
             s.supporting = supportNow;
@@ -342,6 +454,7 @@ namespace Alder
                 {
                     RaycastHit hit = contacts[i];
                     if (hit.distance >= nearest || hit.normal.y < .58f ||
+                        hit.collider is CharacterController || hit.rigidbody ||
                         hit.transform.IsChildOf(ownRoot)) continue;
                     nearest = hit.distance;
                     floor = Mathf.Clamp(rig.InverseTransformPoint(hit.point).y, -.165f, .23f);
@@ -352,17 +465,21 @@ namespace Alder
             s.floor = Mathf.Lerp(s.floor, floor, catchUp);
             s.floorNormal = Vector3.Slerp(s.floorNormal, normal, catchUp);
             float lift = Mathf.Sin(swing * Mathf.PI);
-            float toeOff = 24f + 13f * run;
+            float reverse = Smooth(.03f, .83f, -dir.y);
+            float toeOff = Mathf.Lerp(24f + 13f * run, -14f - 6f * run, reverse);
+            float strike = Mathf.Lerp(-10f, 14f, reverse);
             float roll = plant
-                ? -10f * (1 - Smooth(0, .22f, support)) + toeOff * Smooth(.69f, 1, support)
-                : Mathf.Lerp(toeOff, -10f, Smooth(.18f, .87f, swing));
+                ? strike * (1 - Smooth(0, .22f, support)) + toeOff * Smooth(.69f, 1, support)
+                : Mathf.Lerp(toeOff, strike, Smooth(.18f, .87f, swing));
             roll *= move * Mathf.Lerp(.36f, 1f, Mathf.Abs(dir.y));
             // As the shoe rolls off the ground, raise the ankle about the ball of
             // the foot. Counter-rotate the toe to keep its sole flat until lift-off.
             float rocker = (roll >= 0f ? .157f : .069f) * Mathf.Sin(Mathf.Abs(roll) * Mathf.Deg2Rad);
-            float clearance = grounded ? WadeClearance(s, foot, dir, swing, dt, reset) : 0f;
-            foot.y = .10f + s.floor + rocker + lift * move * (.084f + .143f * run + clearance);
-            float yaw = 5f * s.sign + directionYaw * move + dir.x * move * 9f;
+            float clearance = grounded ? StepClearance(s, foot, dir, swing, dt, reset) : 0f;
+            foot.y = .10f + s.floor + rocker + s.pivotHeight +
+                lift * move * (.084f + .143f * run + clearance);
+            float yaw = s.sign * 5f + directionYaw * move + dir.x * move * 9f +
+                s.pivotYaw + (s.sign > 0f ? 4.5f : 1f) * settle;
             float rising = Smooth(-2, 3, verticalVelocity);
             float lead = s.sign < 0f ? rising : 1f - rising;
             Vector3 flight = new Vector3(s.sign * .139f, .201f + lead * .105f,
@@ -372,6 +489,8 @@ namespace Alder
             var result = new FootPose
             {
                 ankle = Vector3.Lerp(foot, flight, air),
+                contact = (1f - air) * (1f - swim) *
+                    (1f - Smooth(0f, .16f, swing) + Smooth(.84f, 1f, swing)),
                 rotation = sole * Quaternion.Euler(Mathf.Lerp(roll, 27 - lead * 22, air), yaw, 0),
                 toe = -Mathf.Max(0f, roll) * (1 - Smooth(.0f, .33f, swing)) * (1 - air)
             };
@@ -397,7 +516,7 @@ namespace Alder
 
         void Leg(Side side, FootPose foot)
         {
-            Vector3 pole = Quaternion.Euler(0, directionYaw * move, 0) *
+            Vector3 pole = Quaternion.Euler(0, directionYaw * move + side.pivotYaw * .72f, 0) *
                 new Vector3(side.sign * (.128f + .197f * swim), 0f, 1f);
             Solve(side.thigh, side.shin, side.ankle, foot.ankle, pole, foot.rotation);
             side.toe.localRotation = Quaternion.Euler(foot.toe, 0, 0);
@@ -440,8 +559,13 @@ namespace Alder
             float sway = Mathf.Sin(phase * Tau) * gait;
             float dip = Mathf.Cos(phase * Tau * 2 - .42f) * gait;
 
-            right.up.localPosition = right.shoulder;
-            left.up.localPosition = left.shoulder;
+            // The collar rises on the inhale. The shoulder carrying the light
+            // draws forwards a little, while an empty arm hangs loose.
+            float rest = seated ? 0f : settle;
+            float shrug = rest * breath * (.0033f + .003f * exertion);
+            right.up.localPosition = right.shoulder + new Vector3(0f, shrug, .008f * rest * raised);
+            left.up.localPosition = left.shoulder + new Vector3(0f, shrug - .003f * rest, 0f);
+            float pendulum = Mathf.Cos(phase * Tau - .19f) * gait * dir.y;
             // The grip and the aim axis are solved together. The light at the
             // front of the barrel therefore converges on a point in the gaze.
             Vector3 handle = eye + view * new Vector3(
@@ -478,8 +602,8 @@ namespace Alder
                     -3.9f, 3.4f + signalKick * 4.1f);
             aim *= Quaternion.Euler(23f * signalDip, 0f, -15f * signalDip);
             Vector3 raisedWrist = handle - aim * RGrip;
-            Vector3 carryWrist = Local(right.up) + new Vector3(.106f + .023f * run,
-                -.514f + .047f * Mathf.Abs(swing) + .07f * run, .077f + swing * .143f);
+            Vector3 carryWrist = Local(right.up) + new Vector3(.106f + .023f * run - .014f * rest,
+                -.514f + .047f * Mathf.Abs(pendulum) + .07f * run, .077f + pendulum * .143f + .023f * rest);
             if (seated) carryWrist=new Vector3(.17f,1.22f,.36f);
             Quaternion carry = Quaternion.Euler(62f - 12f * swing, -3f, -5f);
             // Brace the lowered lamp before the feet lose contact. On a
@@ -545,11 +669,11 @@ namespace Alder
 
             Quaternion grip = deviceRotation * Quaternion.Euler(-90f, 0, 0);
             Vector3 atDevice = device - grip * LGrip;
-            Vector3 free = Local(left.up) + new Vector3(-.107f - run * .031f,
-                -.516f + .055f * Mathf.Abs(swing) + .138f * run + .046f * air,
-                .057f - swing * (.172f + .067f * run) + .046f * run);
+            Vector3 free = Local(left.up) + new Vector3(-.107f - run * .031f + .041f * rest,
+                -.516f + .055f * Mathf.Abs(pendulum) + .138f * run + .046f * air,
+                .057f - pendulum * (.172f + .067f * run) + .046f * run + .024f * rest - .016f * acceleration);
             if (seated) free=new Vector3(-.147f,1.218f,.38f);
-            Quaternion relaxed = Quaternion.Euler(-10f + 21f * swing - run * 17f, 5f, -6f);
+            Quaternion relaxed = Quaternion.Euler(-10f + 21f * pendulum - run * 17f, 5f + rest * 5f, -6f);
             if (wade > 0f) free += wade * gait * new Vector3(-.071f, .107f, .046f);
             if (armsUp > 0f)
             {

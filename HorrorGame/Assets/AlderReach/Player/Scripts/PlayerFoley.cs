@@ -19,7 +19,49 @@ namespace Alder
         [Range(0, 1)] public float bootLevel = .76f;
         [Range(0, 1)] public float breathLevel = .63f;
         [Range(0, 1)] public float gearLevel = .62f;
+        [Tooltip("Thin water on the tread. Independent of the existing river splash.")]
+        [Range(0, 1)] public float treadLevel = .445f;
         public LayerMask solids = Physics.DefaultRaycastLayers;
+
+        // Sampled on contact, before any sound culling. A visible print and a
+        // wet heel transient therefore use the same amount on each walker.
+        public float SoleWater { get; private set; }
+        public bool CoveredStep { get; private set; }
+        // The second swell in all twelve takes is the exhale. Sample the actual
+        // clip so a quiet breath, a sprint and a recovering walker stay in sync.
+        internal float Exhale
+        {
+            get
+            {
+                var src = sources[Lung];
+                if (!src || !src.isPlaying || !src.clip) return 0;
+                float at = src.time / Mathf.Max(.01f, src.clip.length);
+                float release = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.46f, .555f, at));
+                float decay = Mathf.SmoothStep(1, 0, Mathf.InverseLerp(.56f, .81f, at));
+                return release * decay * Mathf.Lerp(.55f, 1, exertionMix);
+            }
+        }
+        public int TreadCount { get; private set; }
+        ReachPlayer wearer;
+        AlderGame weather;
+        float film, lastRain;
+        int wetRound;
+        int CurrentRound => weather && weather.inquiry ? weather.inquiry.Round : 0;
+
+        internal void BindWeather(ReachPlayer player, AlderGame game)
+        {
+            wearer = player;
+            weather = game;
+            ResetTransfer();
+        }
+
+        void ResetTransfer()
+        {
+            wetRound = CurrentRound;
+            TreadCount = 0;
+            film = lastRain = SoleWater = 0;
+            CoveredStep = false;
+        }
 
         const int Left = 0, Right = 1, Lung = 2, GearA = 3, GearB = 4;
         readonly AudioSource[] sources = new AudioSource[5];
@@ -79,6 +121,14 @@ namespace Alder
         static string Classify(string name)
         {
             var s = name.ToLowerInvariant();
+            // Identify the top material first. The surface labels include
+            // incidental moss, rain and standing water in the artwork.
+            if (s.StartsWith("riverstone •") || s.StartsWith("sidewalk •") || s.StartsWith("forewall •")) return "hard";
+            if (s.StartsWith("storm • oxide") || s.StartsWith("zinc •") || s.StartsWith("works • machine iron")) return "metal";
+            if (s.StartsWith("footpath •") || s.StartsWith("slope • needle") || s.StartsWith("rain • duff")) return "earth";
+            if (s.StartsWith("rain • limestone") || s.StartsWith("receiving yard •") ||
+                s.StartsWith("north spur • wind") || s.StartsWith("flood bar •")) return "gravel";
+            if (s.StartsWith("log deck •")) return "boards";
             if (s.EndsWith(" / private") || s.StartsWith("river road / ") || s.Contains("wood") || s.Contains("plank") || s.Contains("timber")) return "boards";
             if (s.Contains("metal") || s.Contains("steel") || s.Contains("grate")) return "metal";
             if (s.Contains("gravel") || s.Contains("ballast") || s.Contains("shingle")) return "gravel";
@@ -93,8 +143,14 @@ namespace Alder
         void IndexClips()
         {
             bank.Clear();
-            if (clips == null) return;
-            foreach (var clip in clips)
+            AddClips(clips);
+            AddClips(Resources.LoadAll<AudioClip>("DownpourAudio/Boot"));
+        }
+
+        void AddClips(AudioClip[] samples)
+        {
+            if (samples == null) return;
+            foreach (var clip in samples)
             {
                 if (!clip) continue;
                 string key = clip.name;
@@ -244,6 +300,45 @@ namespace Alder
             }
         }
 
+        void TrackWater(float depth)
+        {
+            if (!weather || !wearer || wearer.Seated || wearer.Incapacitated)
+            {
+                film = SoleWater = 0;
+                CoveredStep = false;
+                return;
+            }
+            // The homes have registered shells. Elsewhere check overhead
+            // only on impact, including open-sided sheds and the market.
+            var above = transform.position + Vector3.up * 9;
+            CoveredStep = wearer.InHouse || (Physics.Raycast(above, Vector3.down, out var roof, 7.04f,
+                solids, QueryTriggerInteraction.Ignore) && roof.normal.y > .34f && !(roof.collider is CharacterController));
+            if (depth > .04f || (!CoveredStep && weather.Wetness > .01f))
+            {
+                lastRain = Time.time;
+                film = depth > .04f ? 1 : Mathf.Clamp01(weather.Wetness);
+            }
+            else film *= .72f;
+            SoleWater = film * Mathf.Clamp01(1 - (Time.time - lastRain) * .05f);
+            if (SoleWater < .1f) SoleWater = 0;
+        }
+
+        void WetTread(int foot, string bottom, float pace)
+        {
+            if (!weather || bottom == "water" || SoleWater <= 0 || treadLevel <= 0 ||
+                bootLevel <= 0 || (weather.inquiry && weather.inquiry.IsFinale)) return;
+            float near = localMix ? 1 : 1 - Mathf.InverseLerp(12, 72, (weather.transform.position - transform.position).sqrMagnitude);
+            if (near <= .01f) return;
+            bool silt = bottom == "earth" || bottom == "gravel";
+            var take = Pick(silt ? "Silt" : "Tread");
+            if (!take) return;
+            // Short wet layer on the existing source. The same local mix,
+            // occlusion, pan, distance, original level and pitch all apply.
+            float amount = SoleWater * treadLevel * near * (silt ? .89f : 1f);
+            sources[foot].PlayOneShot(take, amount * Mathf.Lerp(.61f, 1.12f, pace) * Range(.77f, 1.18f));
+            TreadCount++;
+        }
+
         // Behind a shallow splash the boot can still strike rock or timber.
         // Share its source so both layers follow the same spatial mix and occlusion.
         void FootContact(int foot, float pace, float depth)
@@ -257,6 +352,7 @@ namespace Alder
             if (bottom == "water" || wash <= 0f)
             {
                 Play(foot, bottom, gain * Mathf.Max(bed, wash), pitch);
+                if (depth <= .04f) WetTread(foot, bottom, pace);
                 return;
             }
             bool submerged = wash > bed;
@@ -270,7 +366,11 @@ namespace Alder
         public void Tick(float exertion, float speed, bool grounded, bool leftStep, bool rightStep, bool local, float dt,
             float waterDepth = 0f)
         {
-            if (!isActiveAndEnabled || !Application.isPlaying || dt <= 0) return;
+            if (!Application.isPlaying) return;
+            if (wetRound != CurrentRound) ResetTransfer();
+            if (dt <= 0) return;
+            if (grounded && (leftStep || rightStep)) TrackWater(waterDepth);
+            if (!isActiveAndEnabled) return;
             Initialize(local);
             Occlusion(dt);
             lastContact += dt;
@@ -314,7 +414,15 @@ namespace Alder
             {
                 // A surface-dependent transient and one low mass impact, never a second walking contact.
                 if (lastContact > .105f)
-                    Play(Left, Probe(Left), bootLevel * .82f, Range(.91f, .98f));
+                {
+                    string bottom = Probe(Left);
+                    Play(Left, bottom, bootLevel * .82f, Range(.91f, .98f));
+                    if (wearer && wearer.WaterDepth <= .04f)
+                    {
+                        TrackWater(wearer.WaterDepth);
+                        WetTread(Left, bottom, 1);
+                    }
+                }
                 footBlock = .13f;
                 lastContact = 0;
             }
@@ -331,5 +439,3 @@ namespace Alder
         }
     }
 }
-
-

@@ -131,9 +131,7 @@ namespace Alder
             {
                 Side leg = s<0 ? left : right;
                 float phase = Repeat(FootPhase+(s<0 ? 0 : .5f),1);
-                Foot(leg,s,phase,low,0,stride,0,response,-.827f);
-                leg.yaw = s*(34+7*gait-12*tuck)+direction*.32f;
-                leg.target.x += s*(.118f-.084f*tuck);
+                Foot(leg,s,phase,low,reach,stride,0,response,-.827f);
             }
             hips.y += .47f*(left.ground+right.ground);
             hips.y = Min(hips.y,Min(Limit(left),Limit(right)));
@@ -162,6 +160,8 @@ namespace Alder
             float travel = stride*motion*(plant*.5f-phase+Ease(swing));
             var target = P(sign*(.431f-.143f*tuck+.066f*lift),.128f+.252f*lift*lift,
                 .643f+travel*(1-2*backing)+sign*.064f*(1-motion));
+            float twist=sign*(11-19*Ease((reach-.08f)/.88f));
+            Land(ref side.claw,ref target,phase,plant,reach,ref twist,false);
             float floor = 0;
             if (Application.isPlaying && Physics.Raycast(transform.TransformPoint(target+Vector3.up*.31f),
                 Vector3.down,out var hit,.96f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)
@@ -172,7 +172,7 @@ namespace Alder
             var thrust = P(.226f*sign,1.54f+.096f*sign,1.783f+.054f*sign);
             Forelimb(side,Vector3.Lerp(target,thrust,strike),P(sign*(1-.84f*tuck),.2f,-.6f));
             side.hand.rotation = transform.rotation*
-                Quaternion.Euler(Lerp(-54+17*lift,-91,strike),sign*(11-19*strike),0)*
+                Quaternion.Euler(Lerp(-54+17*lift,-91,strike),twist,0)*
                 Quaternion.Euler(0,-sign*90,0);
             for(int i=0;i<5;i++)
             {

@@ -91,6 +91,12 @@ namespace Alder
             Vector3 side=Vector3.Cross(Vector3.up,front).normalized;
             float dusk=hours?hours.Darkness:1;
             float strength=Lerp(1.33f,.59f,dusk)*Lerp(.77f,1.45f,SmoothStep(0,1,InverseLerp(2,20,d)));
+            // Preserve the faded, distant sighting. At arm's length let the
+            // storm and the player's beam do more of the work on pale shell.
+            float near=1-SmoothStep(0,1,InverseLerp(3.5f,12f,d));
+            float daylight=1-dusk;
+            float close=a.variant==3?.77f:a.variant==1?.41f:.53f;
+            strength*=Lerp(1,close,near*(.19f+.81f*daylight));
             float span=a.variant==2?1.06f:1.14f;
             fill.color=new Color(.83f,.916f,1f);
             edge.color=new Color(.60f,.78f,1f);
@@ -154,7 +160,7 @@ namespace Alder
                 (kind==2?.048f:.026f)+.042f*(1-slam)+.012f*Sin(t*32)-.038f*bite,depth));
             root.position+=centre-a.head.position;
             float impact=Exp(-Pow((t-.116f)/.076f,2));
-            float power=scale*scale*Lerp(1,.48f,hours?hours.Darkness:1);
+            float power=scale*scale*Lerp(kind<2?.76f:.92f,.48f,hours?hours.Darkness:1);
             fill.color=new Color(1,.853f,.717f);
             edge.color=new Color(.43f,.76f,1);
             Aim(fill,centre+transform.TransformDirection(new Vector3(-.266f,.103f,-.54f))*scale,

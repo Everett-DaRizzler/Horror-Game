@@ -39,11 +39,14 @@ namespace Alder
         [Range(0,1)] public float foamLevel = .148f;
         [Range(0,1)] public float dripLevel = .235f;
         [Range(0,1)] public float wadeLevel = .555f;
+        [Range(0,1)] public float cabinLevel = .258f;
+        [Range(0,1)] public float sashLevel = .214f;
         public LayerMask solidLayers = Physics.DefaultRaycastLayers;
 
         public float Shelter { get; private set; }
         public float Enclosure { get; private set; }
         public int SplashCount { get; private set; }
+        public int PanelCount { get; private set; }
         public int DripCount { get; private set; }
         public float RainGain => rain != null ? rain.source.volume : 0;
         public float RoofGain => patter != null ? patter.source.volume : 0;
@@ -112,7 +115,135 @@ namespace Alder
             }
         }
 
+        // A single spatial voice accents the existing broad roof layer.
+        // The shared encounter state is read, never advanced, from audio.
+        sealed class PanelRain
+        {
+            readonly AudioSource source;
+            readonly AudioClip[] roof = Load("Cabin"), glass = Load("Sash");
+            readonly Soundscape mix;
+            Vector3 centre, lateral, span, strike;
+            float level, gain;
+            int lastRoof = -1, lastGlass = -1, previous = -1, playing = -1, id = -1;
+            bool cabin;
+
+            static AudioClip[] Load(string key)
+            {
+                var clips = new AudioClip[5];
+                for (int i=0; i<clips.Length; i++)
+                    clips[i] = Resources.Load<AudioClip>("DownpourAudio/Panel/"+key+"_0"+(i+1));
+                return clips;
+            }
+
+            public PanelRain(Soundscape parent)
+            {
+                mix = parent;
+                source = mix.Make("Cover  /  close rainfall",.91f,68,190);
+            }
+
+            public void Stop()
+            {
+                if (source) source.Stop();
+                previous = playing = id = -1;
+                level = 0;
+            }
+
+            public void Probe(Vector3 eye)
+            {
+                level = 0;
+                id = -1;
+                var game = mix.game;
+                if (!game || game.Surveying || !game.Local) return;
+                var walker = game.Local;
+                var world = game.presence;
+                cabin = walker.Seated;
+                if (cabin)
+                {
+                    var car = walker.Car;
+                    var body = car.transform;
+                    id = car.index;
+                    centre = body.TransformPoint(0, car.seatHeight+.31f, -.11f);
+                    lateral = body.right*.56f;
+                    span = body.forward*.63f;
+                    level = mix.cabinLevel;
+                    mix.targetCover = 1;
+                    // A breach opens the air on the seat side first. A broken
+                    // opposite pane also admits weather, with the roof intact.
+                    mix.targetRoom = world && world.SideOpen(car,walker.Side) ? .26f :
+                        world && world.SideOpen(car,-walker.Side) ? .57f : 1;
+                    return;
+                }
+                var feet = walker.transform.position;
+                var house = world ? world.HouseAt(feet) : null;
+                var sash = house?.sash;
+                if (sash == null || !sash.wall || house.Room(feet)!=0) return;
+                centre = sash.At(1.63f,0);
+                float near = 1-SmoothStep(0,1,InverseLerp(.86f,4.3f,Vector3.Distance(eye,centre)));
+                if (near < .01f) return;
+                if (!sash.wall.enabled || (world.Current.panes & sash.bit)!=0)
+                {
+                    mix.targetRoom *= 1-.75f*near;
+                    mix.targetCover *= 1-.29f*near;
+                    return;
+                }
+                id = house.front.index;
+                lateral = house.root.right*(sash.half-.16f);
+                span = Vector3.up*.42f;
+                level = mix.sashLevel*near;
+            }
+
+            // Use the stable entry index and scene clock so two listeners hear
+            // the same showers. Room changes cannot trigger an extra downbeat.
+            static float Grain(uint x)
+            {
+                unchecked
+                {
+                    x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15;
+                    x *= 0x846ca68bu; x ^= x >> 16;
+                    return (x >> 8)*(1f/16777216f);
+                }
+            }
+
+            public void Tick(float wet, float dt)
+            {
+                bool busy = source.isPlaying;
+                if (busy)
+                {
+                    source.transform.position = strike;
+                    float desired = playing == id ? level * gain * wet * mix.duck : 0;
+                    source.volume = Lerp(source.volume, desired, 1-Exp(-dt*19));
+                }
+
+                if (id < 0 || wet*level < .001f || mix.duck < .09f) return;
+                var story = mix.game.inquiry;
+                if (story && story.IsFinale) return;
+                float time = story ? story.Clock : Time.time;
+                const float cell = 1.028f;
+                int slot = FloorToInt(time/cell);
+                uint seed = unchecked((uint)(slot*131 + id*1759 + 173));
+                if (slot == previous || time-slot*cell < .08f+.155f*Grain(seed)) return;
+                previous = slot;
+                if (busy || Grain(seed+1) > (cabin ? .81f : .58f)*wet) return;
+                var bank = cabin ? roof : glass;
+                int index = FloorToInt(Grain(seed+2)*bank.Length);
+                if (index == (cabin ? lastRoof : lastGlass)) index = (index+1)%bank.Length;
+                var clip = bank[index];
+                if (!clip) return;
+                if (cabin) lastRoof = index; else lastGlass = index;
+                playing = id;
+                strike = centre + lateral*(2*Grain(seed+3)-1) + span*(2*Grain(seed+4)-1);
+                source.transform.position = strike;
+                source.pitch = Lerp(.923f,1.076f,Grain(seed+5));
+                gain = Lerp(.71f,1.16f,Grain(seed+6));
+                source.volume = level * gain * wet * mix.duck;
+                source.clip = clip;
+                source.Play();
+                mix.PanelCount++;
+            }
+        }
+
         Layer rain, wind, patter;
+        PanelRain panels;
         readonly AudioSource[] foot = new AudioSource[AlderGame.PlayerLimit];
         readonly AudioSource[] leak = new AudioSource[2];
         int nextFoot, nextLeak, lastWade = -1, lastDrip = -1;
@@ -168,6 +299,7 @@ namespace Alder
                 patter = new Layer(Make("Cover  /  roof skin",0,0,161), roof,.49f,1f);
                 for (int i = 0; i < foot.Length; i++) foot[i] = Make("Contact  /  shoes " + (i+1),.91f,40,115);
                 for (int i = 0; i < leak.Length; i++) leak[i] = Make("Cover  /  drip " + (i+1),.8f,35,180);
+                panels = new PanelRain(this);
                 if (courses == null) courses = Array.Empty<Course>();
                 foreach (var c in courses)
                 {
@@ -188,6 +320,7 @@ namespace Alder
         {
             if (!prepared) return;
             rain.Stop(); wind.Stop(); patter.Stop();
+            panels.Stop();
             foreach (var c in courses)
             {
                 if (c.flow) c.flow.FootSplash -= FootSplash;
@@ -365,6 +498,7 @@ namespace Alder
                 previousEye=eye;
                 probeTimer=.134f;
                 ProbeCover(eye);
+                panels.Probe(eye);
                 NearestWater=null;
                 float best=0;
                 foreach (var c in courses)
@@ -406,7 +540,8 @@ namespace Alder
                 RiverGain=Max(RiverGain,c.body.source.volume);
             }
             ActiveLoops=live;
-            Drips(eye,wet,dt);
+            panels.Tick(wet,dt);
+            if (!me || !me.Seated) Drips(eye,wet,dt);
         }
     }
 }

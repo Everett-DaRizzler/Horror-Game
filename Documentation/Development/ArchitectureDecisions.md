@@ -62,13 +62,19 @@ Each session uses one transport mode. Direct LAN retains protocol 11 and UDP por
 
 The user requested continuing pursuits through shelters, a distinct kill for each victim, a subtle proximity pulse, stronger visual and musical cues and one flare per player. The implementation extends the existing host simulation and requires protocol 12 on LAN and Relay. Each encounter carries a stable target, stage and window damage mask. The host supplies the caught player's attacker and recovery time together. This lets the victim see and hear the correct form while the shared creature changes targets.
 
-A walker owns one cartridge for the life of its connection. The host checks selection, ownership, aim and ammunition and sweeps the initial arc. Clients reconstruct it from time, origin, velocity and impact. This bounds bandwidth and allows late joins. Moving a door after the shot cannot change that path. Night lighting, the atmospheric shader and clip mixing are local presentation. The scene and package dependencies remain unchanged.
+The original release issued one cartridge per connection. The December 23 update gives each walker one shot per life. The host compares the last launch time with the recovery deadline for that walker. Both timestamps already replicate on protocol 13. A previous signal stays visible until it expires or the walker fires again. The host checks selection, ownership, aim and ammunition and sweeps the initial arc. Clients reconstruct it from time, origin, velocity and impact. This bounds bandwidth and allows late joins. Moving a door after the shot cannot change that path. Night lighting, the atmospheric shader and clip mixing are local presentation. The scene and package dependencies remain unchanged.
 
 ## December 22, 2026 • The Imitation
 
 The user chose this story and requested clear clues, one main ending and quieter alternatives. Keep the scene’s 23 anchor IDs and host-owned seen and solved masks. Use a single ordered route with a shared next lead. Visiting a later site records a sighting. It cannot award the next key early. Additional evidence can be found in any order. A single host-confirmed choice ends the search. Protocol 13 prevents older clients from interpreting the mill visit as a finished game.
 
 Preserve the furnished scene, project settings and mesh banks. Replace printed surfaces at runtime. Use the shared closing time for subtitle and audio timing. The practice tape uses synthetic voices and no microphone input. See [story](TheImitation.md), [testing](ImitationChecks.md) and [player instructions](Player.md).
+
+## December 22, 2026 • Downpour
+
+The user requested a realistic playable slice with the same character in first person and co-op. [Downpour](Downpour.md) fits new geometry and materials at runtime while preserving the scene, prefab identity and protocol 13. The local camera owns foliage, glass, rain and the shared portrait resources. Each avatar supplies its pose, equipment and foot contacts. The shared game state still determines broken panes, chase targets, doors and power. Cosmetic particles and fabric motion require no new network messages.
+
+Keep the existing HDRP pipeline. Instance the near and distant trees from the same authored inventory. Preserve the material combinations used on the fitted walker and machinery in the build. Distance-based shadows and portrait detail reduce work, though the dense exterior still needs performance testing in a standalone build.
 
 ## Decision record template
 For each significant decision, add:

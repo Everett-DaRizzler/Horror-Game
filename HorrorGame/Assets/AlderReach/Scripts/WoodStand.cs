@@ -7,6 +7,49 @@ using static Alder.WoodInventory;
 
 namespace Alder
 {
+    // An instanced draw is culled by Unity as one group. For cells straddling
+    // a frustum plane, test non-casting instances against only those planes.
+    // The full oriented mesh box includes the current wind shear and fade.
+    // Shadow casters keep their original admission rules, even behind the eye.
+    internal static class VegetationClip
+    {
+        internal static int Crossings(Plane[] planes,in Bounds cell)
+        {
+            var c=cell.center;
+            var e=cell.extents;
+            int mask=0;
+            for(int i=0;i<6;i++){
+                var p=planes[i];
+                var n=p.normal;
+                float r=Abs(n.x)*e.x+Abs(n.y)*e.y+Abs(n.z)*e.z;
+                float d=n.x*c.x+n.y*c.y+n.z*c.z+p.distance;
+                if(d < -r-.01f)return -1;
+                if(d<r)mask|=1<<i;
+            }
+            return mask;
+        }
+
+        internal static bool Visible(Plane[] planes,int mask,in Bounds box,in Matrix4x4 m,float pad=.32f)
+        {
+            if(mask<=0)return mask==0;
+            var c=m.MultiplyPoint3x4(box.center);
+            var e=box.extents;
+            for(int i=0;mask!=0;i++,mask>>=1){
+                if((mask&1)==0)continue;
+                var p=planes[i];
+                var n=p.normal;
+                float d=n.x*c.x+n.y*c.y+n.z*c.z+p.distance+pad;
+                if(d>=0)continue;
+                // Project the three transformed box axes on this plane.
+                float r=Abs(n.x*m.m00+n.y*m.m10+n.z*m.m20)*e.x
+                       +Abs(n.x*m.m01+n.y*m.m11+n.z*m.m21)*e.y
+                       +Abs(n.x*m.m02+n.y*m.m12+n.z*m.m22)*e.z;
+                if(d < -r)return false;
+            }
+            return true;
+        }
+    }
+
     // The walker owns its collisions. Each peer reproduces the same stand from
     // baked coordinates; no camera-relative randomisation or network traffic.
     [ExecuteAlways, DisallowMultipleComponent, DefaultExecutionOrder(725)]
@@ -21,27 +64,50 @@ namespace Alder
         public int ContactCount {get;private set;}
         public int PlantedPatches {get;private set;}
 
+        internal TimberLine timber;
+        internal PracticalShadows lampPass;
+
         const int Side=11, Distance=Side/2, Tile=10;
+        // The survey stores headings in one byte. Keep the XZ coefficients
+        // of the original Unity rotations, shared by all stems in this stand.
+        readonly Vector2[] headings=new Vector2[256];
         sealed class Batch
         {
             readonly Matrix4x4[] transforms=new Matrix4x4[484];
             readonly Form part;
+            readonly Bounds local;
             int n;
-            public Batch(Form model) {part=model;}
-            public void Add(Camera camera,Matrix4x4 m)
+            readonly WoodStand owner;
+            readonly ShadowCastingMode shadows;
+            public Batch(Form model,WoodStand owner,bool cast=true)
             {
+                part=model;
+                local=model.mesh.bounds;
+                this.owner=owner;
+                shadows=cast&&part.shadows?ShadowCastingMode.On:ShadowCastingMode.Off;
+            }
+            public bool Add(Camera camera,in Matrix4x4 m,int mask,float pad=.32f)
+            {
+                if(mask!=0 && shadows==ShadowCastingMode.Off &&
+                   !VegetationClip.Visible(owner.clip,mask,in local,in m,pad))return false;
                 transforms[n++]=m;
                 if(n==transforms.Length)Draw(camera);
+                return true;
             }
             public void Draw(Camera camera)
             {
                 if(n==0)return;
+                var lamps=owner.lampPass;
+                bool split=shadows==ShadowCastingMode.On && lamps && lamps.Partition(in local,transforms,n);
                 for(int i=0;i<part.surfaces.Length;i++){
-                    var rp=new RenderParams(part.surfaces[i]){
-                        camera=camera,shadowCastingMode=part.shadows?ShadowCastingMode.On:ShadowCastingMode.Off,
+                    var surface=part.surfaces[i];
+                    if(owner.timber)surface=owner.timber.Surface(surface);
+                    var rp=new RenderParams(surface){
+                        camera=camera,shadowCastingMode=shadows,
                         receiveShadows=true,lightProbeUsage=LightProbeUsage.Off,motionVectorMode=MotionVectorGenerationMode.Camera
                     };
-                    Graphics.RenderMeshInstanced(rp,part.mesh,i,transforms,n);
+                    if(split)lamps.DrawPartition(rp,part.mesh,i,transforms,n);
+                    else Graphics.RenderMeshInstanced(rp,part.mesh,i,transforms,n);
                 }
                 n=0;
             }
@@ -55,7 +121,7 @@ namespace Alder
             public Bounds bounds;
         }
 
-        Batch[] batches;
+        Batch[] batches, outerCrowns;
         Plot[] plots;
         HashSet<Collider> earth;
         readonly Plane[] clip=new Plane[6];
@@ -63,7 +129,8 @@ namespace Alder
         readonly List<CapsuleCollider> stems=new List<CapsuleCollider>();
         Vector3 lastCentre;
         GameObject collisionPool;
-        bool ready;
+        bool ready,filled;
+        int filledX,filledZ;
 
         void OnEnable()
         {
@@ -73,13 +140,23 @@ namespace Alder
 
         public void ResetForest()
         {
-            ready=false;
+            ready=filled=false;
             if(!inventory||inventory.models==null||inventory.models.Length==0||ground==null)return;
             if(!SystemInfo.supportsInstancing){
                 Debug.LogWarning("The watershed requires hardware instancing.",this);return;
             }
             batches=new Batch[inventory.models.Length];
-            for(int i=0;i<batches.Length;i++)batches[i]=new Batch(inventory.models[i]);
+            for(int i=0;i<batches.Length;i++)batches[i]=new Batch(inventory.models[i],this);
+            outerCrowns=new Batch[inventory.trees.Length];
+            for(int i=0;i<outerCrowns.Length;i++){
+                int young=inventory.trees[i].young;
+                if(young>=0 && inventory.models[young].shadows)
+                    outerCrowns[i]=new Batch(inventory.models[young],this,false);
+            }
+            for(int i=0;i<headings.Length;i++){
+                var turn=Matrix4x4.TRS(Vector3.zero,Quaternion.Euler(0,i*(360f/256f),0),Vector3.one);
+                headings[i]=new Vector2(turn.m00,turn.m02);
+            }
             plots=new Plot[Side*Side];for(int i=0;i<plots.Length;i++)plots[i]=new Plot();
             earth=new HashSet<Collider>(ground);
             lastCentre=new Vector3(99999,99999,99999);ready=true;
@@ -172,6 +249,8 @@ namespace Alder
         void Fill(Vector3 eye,int budget)
         {
             int a=FloorToInt(eye.x/Tile),b=FloorToInt(eye.z/Tile);
+            if(filled&&a==filledX&&b==filledZ)return;
+            filled=false;
             for(int r=0;r<=Distance;r++){
                 for(int u=-r;u<=r;u++)for(int v=-r;v<=r;v++){
                     if(Max(Abs(u),Abs(v))!=r)continue;
@@ -182,13 +261,16 @@ namespace Alder
                     if(--budget<=0)return;
                 }
             }
+            filledX=a;filledZ=b;filled=true;
         }
 
         void PatchDraw(Camera cam,Vector3 eye)
         {
             float gust=Application.isPlaying?Time.time*.92f:0;
             foreach(var patch in plots){
-                if(patch.plants.Count==0||!GeometryUtility.TestPlanesAABB(clip,patch.bounds))continue;
+                if(patch.plants.Count==0)continue;
+                int mask=VegetationClip.Crossings(clip,in patch.bounds);
+                if(mask<0)continue;
                 foreach(var plant in patch.plants){
                     var m=plant.frame;
                     float x=m.m03-eye.x,z=m.m23-eye.z,d=x*x+z*z;
@@ -202,8 +284,7 @@ namespace Alder
                     }
                     if(plant.drift>0&&d<675)
                         m.m01+=plant.drift*m.m11*(.66f*Sin(1.47f*gust+m.m23*.34f)+.34f*Sin(gust*3.1f+m.m03*.79f));
-                    batches[form].Add(cam,m);
-                    DrawnPlants++;
+                    if(batches[form].Add(cam,in m,mask))DrawnPlants++;
                 }
             }
         }
@@ -230,10 +311,14 @@ namespace Alder
             byte[] src=bank.data;
             float season=Application.isPlaying?Time.time*.93f:0;
             if(contacts){ContactCount=0;lastCentre=eye;}
+            bool detailed=timber;
+            bool footings=bank.footings!=null && bank.footings.Length==src.Length/Stride;
             for(int z=zmin;z<=zmax;z++)for(int x=xmin;x<=xmax;x++){
                 int cell=Address(x,z);
                 int start=bank.index[cell],end=bank.index[cell+1];
-                if(start==end||!contacts&&!GeometryUtility.TestPlanesAABB(clip,bank.bounds[cell]))continue;
+                if(start==end)continue;
+                int mask=contacts?0:VegetationClip.Crossings(clip,in bank.bounds[cell]);
+                if(mask<0)continue;
                 int x0=x*CellSize-Half,z0=z*CellSize-Half;
                 for(int j=start;j<end;j+=Stride){
                     float tx=x0+Read(src,j)*(1f/2048f),tz=z0+Read(src,j+2)*(1f/2048f);
@@ -254,14 +339,24 @@ namespace Alder
                     float adjust=.814f+.395f*(src[j+8]/255f);
                     float effective=d*adjust/(radiusFactor*radiusFactor);
                     if(height<10&&effective>117000)continue;
-                    int kind=effective<954?form.mature:effective<9447?form.young:form.distant;
-                    if(kind==form.mature&&bank.footings!=null&&bank.footings.Length==src.Length/Stride){
+                    // The canopies of the small street alders are silhouetted
+                    // against the brightest band of fog. Keep their open,
+                    // three-dimensional forks visible across the whole block.
+                    int species=src[j+7];
+                    bool street=species>=6 && species<=8 && Abs(tx)<76 && tz> -114 && tz<171;
+                    bool threeD=effective<9447 || street && effective<24500 && detailed;
+                    int kind=effective<954?form.mature:threeD?form.young:form.distant;
+                    if(kind==form.mature&&footings){
                         int rooted=bank.footings[j/Stride];
                         if(rooted>0)kind=rooted;
                     }
                     if(kind<0)continue;
-                    var rot=Quaternion.Euler(0,src[j+8]*(360f/256f),0);
-                    var m=Matrix4x4.TRS(p,rot,new Vector3(width,scale,width));
+                    var turn=headings[src[j+8]];
+                    Matrix4x4 m=default;
+                    m.m00=m.m22=turn.x*width;
+                    m.m02=turn.y*width;m.m20=-m.m02;
+                    m.m11=scale;m.m33=1;
+                    m.m03=p.x;m.m13=p.y;m.m23=p.z;
                     // Coherent, slow wind with a fixed stem and shared contact.
                     // Tilt never changes the vertical collision footprint.
                     if(d<34969&&src[j+7]!=5){
@@ -270,8 +365,19 @@ namespace Alder
                         float amount=scale*Clamp01((34969-d)/21100)*gust;
                         m.m01+=amount;m.m21+=amount*.38f;
                     }
-                    batches[kind].Add(cam,m);
-                    DrawnTrees++;
+                    if(threeD && detailed && !timber.InView(species,in m,effective,clip))continue;
+                    // Keep the same silhouettes and received light in the outer
+                    // band. Stagger the shadow cutoff across neighbouring stems.
+                    var batch=batches[kind];
+                    if(kind==form.young && outerCrowns[species]!=null){
+                        float limit=51f+src[j+8]*(8f/255f);
+                        if(d>limit*limit)batch=outerCrowns[species];
+                    }
+                    // A branch group can reach beyond its base mesh. Admit it
+                    // independently and leave a margin for subpixel jitter.
+                    bool visible=batch.Add(cam,in m,mask,threeD?1f:4f);
+                    if(threeD && detailed)visible|=timber.Crown(cam,m,species,effective,clip,mask);
+                    if(visible)DrawnTrees++;
                 }
             }
             if(contacts)for(int n=ContactCount;n<stems.Count;n++)stems[n].enabled=false;
@@ -282,16 +388,23 @@ namespace Alder
             Vector3 eye=camera.transform.position;
             GeometryUtility.CalculateFrustumPlanes(camera,clip);
             DrawnTrees=DrawnPlants=0;
+            lampPass=null;
+            if(Application.isPlaying && camera==view &&
+                camera.TryGetComponent<PracticalShadows>(out var lights) &&
+                lights.isActiveAndEnabled && lights.BeginVegetationPass())lampPass=lights;
             Forest(camera,eye,false);
             PatchDraw(camera,eye);
             foreach(var instance in batches)instance.Draw(camera);
+            foreach(var outer in outerCrowns)outer?.Draw(camera);
+            if(timber)timber.Submit(camera,eye,clip);
         }
 
         void PrepareView(ScriptableRenderContext context,Camera cam)
         {
             if(!ready||!cam||!isActiveAndEnabled)return;
-            if(!Application.isPlaying&&(cam.cameraType==CameraType.SceneView||cam==view)) Paint(cam);
-            else if(Application.isPlaying&&cam.cameraType==CameraType.SceneView)Paint(cam);
+            // Camera-filtered instancing is only valid for this render.
+            // This also handles manual renders, as used for the landmark survey.
+            if(cam==view||cam.cameraType==CameraType.SceneView)Paint(cam);
         }
 
         void LateUpdate()
@@ -301,7 +414,6 @@ namespace Alder
             if(Application.isPlaying){
                 if((eye-lastCentre).sqrMagnitude>16)Forest(view,eye,true);
                 Fill(eye,10);
-                Paint(view);
             }
             else Fill(eye,12);
         }

@@ -15,12 +15,18 @@ namespace Alder
         Mesh box;
         MeshRenderer ceiling;
         Texture2D grain;
+        MeshRenderer valley;
+        bool oldForceOff;
         void Start()
         {
             view=GetComponent<Camera>();story=GetComponent<NightShift>();hours=GetComponent<DarkHours>();
             var shader=Resources.Load<Shader>("RedSignal/PassingFront");
             if(!shader||!view||!hours||!story){enabled=false;return;}
             clouds=new Material(shader){name="Alder Reach / wet cirrus and scud",hideFlags=HideFlags.HideAndDontSave};
+            // The moving depth-aware mountain mist replaces the static distant
+            // cards. Keep low ground wisps down in town and at the works.
+            var belt=GameObject.Find("Alder Valley/Mist · valley inversions");
+            if(belt&&belt.TryGetComponent(out valley))oldForceOff=valley.forceRenderingOff;
             // Repeatable noise lattice. Both layers are evaluated in sky coordinates.
             const int n=256;
             var rng=new System.Random(616701);
@@ -44,11 +50,16 @@ namespace Alder
             ceiling.receiveShadows=false;
             ceiling.motionVectorGenerationMode=MotionVectorGenerationMode.ForceNoMotion;
         }
-        void OnDisable(){if(ceiling)ceiling.enabled=false;}
+        void OnDisable()
+        {
+            if(ceiling)ceiling.enabled=false;
+            if(valley)valley.forceRenderingOff=oldForceOff;
+        }
         void LateUpdate()
         {
             if(!clouds||!view||!ceiling)return;
             ceiling.enabled=view.enabled&&hours.enabled;
+            if(valley)valley.forceRenderingOff=oldForceOff||ceiling.enabled;
             if(!ceiling.enabled)return;
             clouds.SetFloat("_Minutes",story.Clock/60f);
             clouds.SetFloat("_Night",hours.Darkness);

@@ -16,6 +16,7 @@ namespace Alder
             public Transform[] fingers = new Transform[15];
             [NonSerialized] internal Vector3 target, normal;
             [NonSerialized] internal float pitch, roll, yaw, ground, wristFloor;
+            [NonSerialized] internal Support boot, claw;
         }
         public Side left = new Side(), right = new Side();
         public int variant;
@@ -53,6 +54,7 @@ namespace Alder
             float dt = seconds - previousTime;
             float advance = distance - previousDistance;
             bool cut = !started || dt < -.002f || dt > .65f || Abs(advance) > 3.7f || delta.sqrMagnitude > 12;
+            BeginContacts(cut);
             started = true;
             previousRoot = root;
             previousTime = seconds;
@@ -159,10 +161,18 @@ namespace Alder
             Vector3 ankle = Quaternion.Euler(0,direction,0)*P(0,0,z);
             ankle.z *= 1-2*backing;
             ankle.x += kick;
+            if(hind!=0)ankle.x+=sign*(.118f-.084f*tuck);
             ankle.z += hind;
-            ankle.z += sign*(.047f*(1-motion)+.193f*reach+.073f*low)+pivot*swivel*sign*.084f*Sin(Tau*phase);
-            ankle.y = Sole+lift+.065f*swivel*sweep*sweep + Max(Sin(leg.pitch*Deg2Rad)*.212f,-Sin(leg.pitch*Deg2Rad)*.079f);
-            leg.yaw = sign*(6+7*low)+direction*.46f+pivot*(9+swivel*12*Cos(Tau*phase));
+            ankle.z += sign*(.047f*(1-motion)+(hind==0?.193f*reach:0)+.073f*low)+pivot*swivel*sign*.084f*Sin(Tau*phase);
+            // The toe hinge is 184 mm forward of the ankle with the last
+            // lug another 69 mm ahead. Roll around that hinge at push-off.
+            float angle=leg.pitch*Deg2Rad;
+            float toe=.184f*Sin(angle)+.069f*Sin((leg.pitch-leg.roll)*Deg2Rad);
+            float liftSole=Max(toe,-.085f*Sin(angle))+Sole*(Cos(angle)-1);
+            ankle.y = Sole+lift+.065f*swivel*sweep*sweep+Max(0,liftSole);
+            leg.yaw = hind!=0 ? sign*(34+7*gait-12*tuck)+direction*.32f :
+                sign*(6+7*low)+direction*.46f+pivot*(9+swivel*12*Cos(Tau*phase));
+            Land(ref leg.boot,ref ankle,phase,stance,reach,ref leg.yaw,true);
             float floor = 0;
             Vector3 up = Vector3.up;
             if (Application.isPlaying && Physics.Raycast(transform.TransformPoint(P(ankle.x,.43f,ankle.z+.042f)),
@@ -172,7 +182,8 @@ namespace Alder
                 floor = hit.point.y-transform.position.y;
                 up = transform.InverseTransformDirection(hit.normal);
             }
-            leg.ground = Lerp(leg.ground,floor,response);
+            float settling=motion*Ease((stance-phase)*18);
+            leg.ground = Lerp(leg.ground,floor,Lerp(response,1,settling));
             leg.normal = Vector3.Lerp(leg.normal,up,response);
             ankle.y += leg.ground;
             leg.target = ankle;

@@ -8,21 +8,22 @@ namespace Alder
     {
         Light spill;
         Vector3 axis;
-        float beamFocus;
+        float beamFocus, paperGain=1;
         HDAdditionalLightData mainCone;
         bool glassGlare,originalSpecular;
         void AimBeam(float dt){
             if(!spill){
-                // A low-power pool behind the bezel suggests bounce from the
-                // sleeve and wet ground. The main cone still casts the shadows.
-                var socket=new GameObject("Sleeve / reflected spill");
+                // A soft diffuse return approximates the light bouncing off the
+                // first surface. Never attach the bright point to the fingers.
+                var socket=new GameObject("Flashlight / diffuse return");
                 socket.transform.SetParent(beam.transform,false);
-                socket.transform.localPosition=new Vector3(0,.06f,.018f);
+                socket.transform.localPosition=Vector3.forward;
                 spill=socket.AddComponent<Light>();spill.type=LightType.Point;
                 var info=socket.AddComponent<HDAdditionalLightData>();
                 info.affectSpecular=false;
+                spill.shapeRadius=.33f;
                 info.volumetricDimmer=0;
-                spill.lightUnit=LightUnit.Candela;spill.color=new Color(1,.829f,.608f);
+                spill.lightUnit=LightUnit.Candela;spill.color=new Color(1,.875f,.728f);
                 spill.range=4.8f;spill.shadows=LightShadows.None;
                 beam.lightUnit=LightUnit.Candela;beam.range=64;
                 mainCone=beam.GetComponent<HDAdditionalLightData>();
@@ -71,12 +72,38 @@ namespace Alder
             beam.innerSpotAngle=Lerp(31,38,beamFocus);
             float closePower=Lerp(860,1570,InverseLerp(.86f,1.28f,range));
             beam.intensity=Lerp(closePower,27000,beamFocus*Lerp(.62f,1,beamFocus));
-            beam.intensity*=faceGain;
-            spill.intensity=Lerp(128,370,beamFocus)*Sqrt(faceGain);
+            // A page lies closer than the floor below it. Its sheet is visual
+            // geometry, so the physical ray alone tends to bleach its print.
+            float paper=0;
+            if(game.inquiry&&range<3.8f){
+                foreach(var item in game.inquiry.sites){
+                    if(!item.anchor)continue;
+                    var offset=item.Aim-eye;
+                    float along=Vector3.Dot(offset,gaze);
+                    if(along<.08f||along>Min(range+.16f,2.8f))continue;
+                    float near=1-SmoothStep(0,1,InverseLerp(1.63f,2.76f,along));
+                    float radial=(offset-along*gaze).sqrMagnitude;
+                    float spread=Max(.067f,along*along*.056f);
+                    float direct=1-SmoothStep(0,1,InverseLerp(.015f,spread,radial));
+                    paper=Max(paper,near*direct);
+                }
+            }
+            float responseTime=paperGain>1-.68f*paper?24f:6f;
+            paperGain=Lerp(paperGain,1-.68f*paper,1-Exp(-responseTime*dt));
+            beam.intensity*=faceGain*paperGain;
+            // Keep the bounce on this side of the wall, even when the lens is
+            // nearly touching it. Clamp changes so a thin branch cannot flare up.
+            float surface=hit.collider?hit.distance:range;
+            float throwDist=Min(surface*.55f,Lerp(.53f,1.03f,beamFocus));
+            var origin=beam.transform.position;
+            spill.transform.position=Vector3.Lerp(origin,eye+gaze*throwDist,.82f);
+            spill.range=Lerp(1.85f,4.2f,beamFocus);
+            spill.intensity=Lerp(28,143,beamFocus)*Sqrt(faceGain*paperGain)
+                *Lerp(.14f,1,InverseLerp(.17f,.97f,surface));
             if(Seated){
                 // At the side window the bezel sits centimetres from the glass.
                 beam.intensity=Min(beam.intensity,breach?16:Lerp(112,5600,beamFocus));
-                spill.intensity=breach?3:23;
+                spill.intensity=Min(spill.intensity,breach?1.5f:9);
             }
             var direction=(eye+gaze*range-beam.transform.position).normalized;
             float present=1-Exp(-24*dt);

@@ -5,8 +5,8 @@ using static UnityEngine.Mathf;
 
 namespace Alder
 {
-    // One cartridge per avatar. The host publishes a time-stamped flight, not
-    // a stream of transforms. Spectators and late joiners see the same arc.
+    // One cartridge per life. The host publishes a time-stamped flight so
+    // spectators and late joiners see the same arc.
     public sealed partial class ReachPlayer
     {
         public struct SignalFlight : INetworkSerializable, IEquatable<SignalFlight>
@@ -46,14 +46,26 @@ namespace Alder
         SignalFlight soloFlare;
         SignalFlight Shot=>IsSpawned?launched.Value:soloFlare;
         float SignalNow=>game&&game.inquiry?game.inquiry.Clock:Time.timeSinceLevelLoad;
-        bool selected,displayed,observed;
+        bool selected,displayed;
+        float observedLaunch=-1f,requestLife;
         float switched=-100f,fireRequest=-100f,recoil=-100f;
         SignalPistol pistol;
         SignalLight signal;
         Renderer torchCasing;
 
         public bool FlareSelected=>Local?selected:IsSpawned&&signalDrawn.Value;
-        public bool FlareReady=>!Shot.fired&&Time.unscaledTime-fireRequest>2.5f;
+        // Both timestamps use the same clock. A previous life's signal can
+        // keep burning while the new cartridge is ready. Rescue teleports
+        // leave returnBy unchanged, and late joiners need no local death count.
+        bool HasCartridge
+        {
+            get
+            {
+                var flight=Shot;
+                return returned&&!Incapacitated&&(!flight.fired||flight.started<returnBy);
+            }
+        }
+        public bool FlareReady=>HasCartridge&&(requestLife!=returnBy||Time.unscaledTime-fireRequest>2.5f);
         public float FlareAge=>Shot.fired?Max(0,SignalNow-Shot.started):-1;
         public bool FlareActive=>Shot.fired&&FlareAge<SignalFlight.Duration;
         public Vector3 FlarePosition=>Shot.Position(FlareAge);
@@ -74,7 +86,8 @@ namespace Alder
         public bool FireFlare()
         {
             if(!ready||!Local||!game||!selected||!FlareReady||game.PausedForReading||
-                game.Surveying||Incapacitated||IsSpawned&&!IsOwner)return false;
+                game.Surveying||IsSpawned&&!IsOwner)return false;
+            requestLife=returnBy;
             fireRequest=Time.unscaledTime;
             recoil=Time.time;
             if(!IsSpawned)Launch(yaw,pitch);
@@ -84,7 +97,7 @@ namespace Alder
         [Rpc(SendTo.Server,InvokePermission=RpcInvokePermission.Owner)]
         void FireSignalRpc(float heading,float elevation)
         {
-            if(!ready||!game||Incapacitated||!signalDrawn.Value||launched.Value.fired||
+            if(!ready||!game||!signalDrawn.Value||!HasCartridge||
                 !float.IsFinite(heading)||!float.IsFinite(elevation))return;
             if(Seated)heading=Heading+Clamp(DeltaAngle(Heading,heading),-112f,112f);
             Launch(heading,Clamp(elevation,Seated?-43f:-78f,Seated?64f:82f));
@@ -168,18 +181,20 @@ namespace Alder
                 if(Local)foley.Cue("interact");
             }
             var flight=Shot;
-            if(flight.fired&&!observed){
-                observed=true;
+            if(flight.fired&&flight.started!=observedLaunch){
+                // Keep a single current beacon per walker on every peer.
+                if(signal)Destroy(signal.gameObject);
+                observedLaunch=flight.started;
                 var age=FlareAge;
                 if(!Local)recoil=Time.time-age;
-                if(age<SignalFlight.Duration)
-                    signal=SignalLight.Spawn(this,game.GetComponent<Camera>(),flight,age);
+                signal=age<SignalFlight.Duration
+                    ?SignalLight.Spawn(this,game.GetComponent<Camera>(),flight,age):null;
             }
             body.signalGrip=equip;
             body.signalDip=Cos(Clamp01((Time.time-switched)/.23f)*PI*.5f);
             float kickAge=Time.time-recoil;
             body.signalKick=equip&&kickAge<.45f?Min(1,kickAge*35f)*Exp(-10.5f*kickAge):0;
-            if(pistol&&equip)pistol.SetHammer(flight.fired||!FlareReady,body.signalKick);
+            if(pistol&&equip)pistol.SetHammer(!FlareReady,body.signalKick);
             if(signal){
                 if(!FlareActive)Destroy(signal.gameObject);
                 else signal.Draw(FlareAge);

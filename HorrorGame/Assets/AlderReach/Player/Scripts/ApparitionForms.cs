@@ -19,7 +19,12 @@ namespace Alder
                 Instantiate(original[1],original[1].transform.parent,false) };
             // The veil owns this small plate map shared by all four scene-bound rigs.
             var nails=actors[1].nailMap=Keratin();
-            Patina(actors[0].GetComponent<SkinnedMeshRenderer>(),0,nails);
+            var wash=new Wash();
+            Patina(actors[0].GetComponent<SkinnedMeshRenderer>(),0,wash,nails);
+            bool shown=actors[0].gameObject.activeSelf;
+            if(!shown)actors[0].gameObject.SetActive(true);
+            new Growth(actors[0]).Build(wash);
+            if(!shown)actors[0].gameObject.SetActive(false);
             for (int i=1;i<actors.Length;i++)
             {
                 var figure=actors[i];
@@ -29,8 +34,8 @@ namespace Alder
                 // Prime in Awake, before the first render or encounter. Activation
                 // also ensures Unity sends OnDestroy even if no one sees this form.
                 figure.gameObject.SetActive(true);
-                Patina(figure.GetComponent<SkinnedMeshRenderer>(),i,nails);
-                new Growth(figure).Build();
+                Patina(figure.GetComponent<SkinnedMeshRenderer>(),i,wash,nails);
+                new Growth(figure).Build(wash);
                 figure.gameObject.SetActive(false);
             }
             return actors;
@@ -71,10 +76,42 @@ namespace Alder
 
         // The flashlight has a broad near beam. Preserve narrow wet highlights
         // while keeping the forms legible through the centre of that spot.
-        static void Patina(SkinnedMeshRenderer skin,int kind,Texture2D nails=null)
+        // Borrow the authored wax shader variant for keratin and soft tissue.
+        // Per-slot overrides keep trims distinct without editing a shared asset
+        // or depending on new shader variants at build time.
+        sealed class Wash
+        {
+            internal sealed class Relief
+            {
+                readonly Texture2D albedo,normal,mask;
+                public Relief(string name)
+                {
+                    albedo=Resources.Load<Texture2D>("Reed/"+name);
+                    normal=Resources.Load<Texture2D>("Reed/"+name+"N");
+                    mask=Resources.Load<Texture2D>("Reed/"+name+"M");
+                }
+                public bool Set(MaterialPropertyBlock block,Color tint,float height,float scale)
+                {
+                    if(!albedo||!normal||!mask)return false;
+                    block.SetTexture("_BaseColorMap",albedo);
+                    block.SetTexture("_NormalMap",normal);
+                    block.SetTexture("_MaskMap",mask);
+                    block.SetVector("_BaseColorMap_ST",new Vector4(scale,scale,0,0));
+                    block.SetColor("_BaseColor",tint);
+                    block.SetFloat("_NormalScale",height);
+                    block.SetFloat("_SmoothnessRemapMax",.935f);
+                    return true;
+                }
+            }
+            internal readonly Relief husk=new Relief("Husk"),tendon=new Relief("Sinew"),spur=new Relief("Spur");
+        }
+
+        static void Patina(SkinnedMeshRenderer skin,int kind,Wash wash,Texture2D nails=null)
         {
             var prop=new MaterialPropertyBlock();
             var palette=skin.sharedMaterials;
+            var relief=Array.Find(palette,m=>m&&m.name.EndsWith("wax",StringComparison.Ordinal));
+            bool replace=false;
             for(int i=0;i<palette.Length;i++)
             {
                 var m=palette[i];
@@ -91,6 +128,9 @@ namespace Alder
                 {
                     prop.SetColor("_BaseColor",new Color(.79f,.81f,.80f));
                     prop.SetFloat("_SmoothnessRemapMax",.78f);
+                    var tint=kind==2?new Color(.835f,.86f,.78f):new Color(.88f,.89f,.874f);
+                    if(wash.husk.Set(prop,tint,1.24f,kind==0?1.01f:.96f))
+                        prop.SetFloat("_SmoothnessRemapMax",.876f);
                 }
                 else if(nails && m.name.EndsWith("horn",StringComparison.Ordinal))
                 {
@@ -100,6 +140,21 @@ namespace Alder
                     prop.SetTexture("_BaseColorMap",nails);
                     prop.SetVector("_BaseColorMap_ST",new Vector4(1/.084f,1/.146f,0,0));
                     prop.SetFloat("_Smoothness",.511f);
+                }
+                else if(!nails&&relief&&(m.name.EndsWith("oiled uppers",StringComparison.Ordinal)||
+                    m.name.EndsWith("horn",StringComparison.Ordinal)||m.name.EndsWith("folds",StringComparison.Ordinal)||
+                    m.name.EndsWith("copper lining",StringComparison.Ordinal)))
+                {
+                    bool tooth=m.name.EndsWith("horn",StringComparison.Ordinal);
+                    bool dark=m.name.EndsWith("oiled uppers",StringComparison.Ordinal);
+                    bool lining=m.name.EndsWith("copper lining",StringComparison.Ordinal);
+                    Color tint=tooth?new Color(.96f,.964f,.958f):
+                        dark?new Color(.71f,.708f,.667f):lining?new Color(1,.964f,.93f):
+                        new Color(1,.993f,.961f);
+                    if((tooth?wash.spur:wash.tendon).Set(prop,tint,tooth?1.2f:1.66f,tooth?1.32f:1.45f)){
+                        palette[i]=relief;
+                        replace=true;
+                    }
                 }
                 else if(m.name.EndsWith("recesses",StringComparison.Ordinal))
                 {
@@ -120,6 +175,7 @@ namespace Alder
                 }
                 skin.SetPropertyBlock(prop,i);
             }
+            if(replace)skin.sharedMaterials=palette;
         }
         Mesh growth;
         void OnEnable()
@@ -169,9 +225,10 @@ namespace Alder
                 bark=Find("oiled uppers");
             }
 
-            public void Build()
+            public void Build(Wash wash)
             {
-                if (a.variant==1) Veil();
+                if (a.variant==0) Hinge();
+                else if (a.variant==1) Veil();
                 else if (a.variant==2) Teeth();
                 else Shells();
                 var mesh = a.growth = new Mesh {
@@ -185,6 +242,9 @@ namespace Alder
                 mesh.boneWeights=skin.ToArray();
                 var bind=new Matrix4x4[joints.Count];
                 for(int i=0;i<bind.Length;i++) bind[i]=Matrix4x4.identity;
+                // The first form's new membrane is in skull coordinates. Both
+                // sides share this space, even as its lower edge follows the jaw.
+                if(a.variant==0)bind[joints.IndexOf(a.jaw)]=Matrix4x4.Translate(-a.jaw.localPosition);
                 mesh.bindposes=bind;
                 mesh.RecalculateNormals();
                 var normals=mesh.normals;
@@ -199,8 +259,8 @@ namespace Alder
                 renderer.bones=joints.ToArray();
                 renderer.rootBone=a.transform;
                 renderer.sharedMaterials=mats.ToArray();
-                renderer.quality=SkinQuality.Bone1;
-                Patina(renderer,a.variant);
+                renderer.quality=a.variant==0?SkinQuality.Bone2:SkinQuality.Bone1;
+                Patina(renderer,a.variant,wash);
                 renderer.localBounds = new Bounds(P(0,1.55f,.24f),P(4.24f,4.21f,5.1f));
             }
 
@@ -275,8 +335,13 @@ namespace Alder
                 }
                 Sheet(bone,m,sides,steps,(u,v)=>{
                     int i=RoundToInt(v*steps);
-                    float r=radius*Lerp(1,tip,v)*(.96f+.04f*Cos(22*v));
-                    return stations[i]+r*(x[i]*Sin(Tau*u)+z[i]*Cos(Tau*u)*flat);
+                    // Correlated, fluted cross-sections interrupt the perfectly
+                    // cylindrical outline, keeping the attachment and tip intact.
+                    float phi=Tau*u, phase=length*152.5f+radius*390;
+                    float relief=Sin(3*phi+v*4.1f+phase)+.52f*Sin(4*phi-v*11.1f);
+                    float shape=1+.071f*relief+.064f*Sin(21*v+phase)+.029f*Sin(34*v+phase*.74f);
+                    float r=radius*Lerp(1,tip,v)*shape;
+                    return stations[i]+r*(x[i]*Sin(phi)+z[i]*Cos(phi)*flat);
                 },radius*17,Max(.08f,length*3),true);
             }
 

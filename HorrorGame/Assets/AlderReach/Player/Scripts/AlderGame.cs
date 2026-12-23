@@ -4,6 +4,7 @@ using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering.HighDefinition;
 
 namespace Alder
 {
@@ -89,9 +90,53 @@ namespace Alder
             weather.Apply(0);weather.torch.enabled=false;view.fieldOfView=67;
             view.nearClipPlane=.025f;
         }
+        // This valley uses mesh details and post-GBuffer wet tracks. It has no
+        // HDRP decal materials. Let opaque Lit meshes write depth as they write
+        // the GBuffer. HDRP still prepasses alpha-tested and forward objects.
+        // Leave custom cameras and scenes with projected decals alone.
+        HDAdditionalCameraData optimizedCamera;
+        FrameSettings previousSettings;
+        FrameSettingsOverrideMask previousOverrides;
+
+        void ConfigureDepth()
+        {
+            if(!weather.storm || !view.TryGetComponent(out HDAdditionalCameraData hd) ||
+               hd.customRenderingSettings || FindAnyObjectByType<DecalProjector>(FindObjectsInactive.Include))return;
+            optimizedCamera=hd;
+            previousSettings=hd.renderingPathCustomFrameSettings;
+            previousOverrides=hd.renderingPathCustomFrameSettingsOverrideMask;
+            hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.DepthPrepassWithDeferredRendering]=true;
+            hd.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.DepthPrepassWithDeferredRendering,false);
+            hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.Decals]=true;
+            hd.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.Decals,false);
+            hd.customRenderingSettings=true;
+        }
+
         void Start()
         {
+            ConfigureDepth();
+            // Preserve the camera's AA selection. Keep wet fringe, distant
+            // branches and bright wires stable without a second sharpening pass.
+            if(view.TryGetComponent(out UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData lens)
+                &&lens.antialiasing==UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing)
+            {
+                lens.TAAQuality=UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData.TAAQualityLevel.High;
+                lens.taaSharpenStrength=.39f;
+                lens.taaAntiFlicker=.613f;
+                lens.taaMotionVectorRejection=.16f;
+                lens.taaHistorySharpening=.235f;
+                lens.taaAntiHistoryRinging=true;
+                lens.taaBaseBlendFactor=.893f;
+                lens.dithering=true;
+            }
             if(presence&&!GetComponent<PredatorView>())gameObject.AddComponent<PredatorView>();
+            if(!TryGetComponent<RainSkin>(out _))gameObject.AddComponent<RainSkin>();
+            if(!TryGetComponent<Roadside>(out _))gameObject.AddComponent<Roadside>();
+            if(!TryGetComponent<TimberLine>(out _))gameObject.AddComponent<TimberLine>();
+            if(!TryGetComponent<RainGlass>(out _))gameObject.AddComponent<RainGlass>();
+            if(!TryGetComponent<InteriorPatina>(out _))gameObject.AddComponent<InteriorPatina>();
+            if(!TryGetComponent<WetTracks>(out _))gameObject.AddComponent<WetTracks>();
+            if(!TryGetComponent<FoundryFit>(out _))gameObject.AddComponent<FoundryFit>();
             Solo();Capture(true);
         }
         void Solo()
@@ -150,6 +195,12 @@ namespace Alder
         }
         void OnDestroy()
         {
+            if(optimizedCamera)
+            {
+                optimizedCamera.renderingPathCustomFrameSettings=previousSettings;
+                optimizedCamera.renderingPathCustomFrameSettingsOverrideMask=previousOverrides;
+                optimizedCamera.customRenderingSettings=false;
+            }
             ClearOnline();
             if(session)
             {

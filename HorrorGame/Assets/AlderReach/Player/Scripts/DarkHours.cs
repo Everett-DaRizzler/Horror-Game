@@ -39,6 +39,10 @@ namespace Alder
         Camera view;
         MaterialPropertyBlock property;
         float[] levels;
+        Color[] lampGlass;
+        float[] sourceRadius;
+        float fogTop;
+        Color haze;
         int skyStep=-1;
         HDRISky sky;
         Fog fog;
@@ -60,13 +64,42 @@ namespace Alder
             baseEV=exposure.fixedExposure.value;
             baseFog=fog.meanFreePath.value;
             levels=new float[circuits.Length];
+            lampGlass=new Color[levels.Length];
+            sourceRadius=new float[levels.Length];
+            fogTop=fog.maximumHeight.value;
+            haze=fog.tint.value;
             property=new MaterialPropertyBlock();
             for(int i=0;i<levels.Length;i++){
                 levels[i]=-1;
+                var lamp=circuits[i].source;
+                if(lamp&&(circuits[i].street||lamp.name=="Practical ffdeaa"||lamp.name=="Practical ffad57")){
+                    lampGlass[i]=lamp.color;
+                    sourceRadius[i]=lamp.shapeRadius;
+                    if(!circuits[i].street){
+                        lamp.color=lamp.name=="Practical ffdeaa"?new Color(1,.651f,.326f):new Color(1,.61f,.314f);
+                        lamp.shapeRadius=lamp.name=="Practical ffdeaa"?.115f:.211f;
+                    }
+                }
                 if(circuits[i].failed)Failures++;
                 if(circuits[i].unstable)Flickering++;
             }
             live=true;
+        }
+
+        // Incandescent pools behind the wet glass and a wider porch penumbra.
+        // These multipliers operate upstream of switches and circuit outages.
+        static float DesignLevel(Circuit c)
+        {
+            if(c.street)return 2.17f;
+            if(c.source.name=="Practical ffdeaa")return 6.6f;
+            if(c.source.name=="Practical ffad57")return 1.53f;
+            if(c.home&&c.source.name=="Porch / rain glass")return 1.31f;
+            Vector3 p=c.source.transform.position;
+            if(p.z>1&&p.z<27&&p.x>9&&p.x<21&&p.y>2.55f&&p.y<2.9f){
+                if(p.x<10)return 1.86f;
+                return p.x<12?1.39f:1.19f;
+            }
+            return 1;
         }
 
         float roomEV;
@@ -80,12 +113,17 @@ namespace Alder
             bool inside=player&&!player.Seated&&player.InHouse;
             roomEV=MoveTowards(roomEV,inside?(player.BeamOn?.16f:.48f):0f,Time.deltaTime*1.22f);
             exposure.fixedExposure.value=baseEV+(exposureDrop-.16f)*Darkness+roomEV;
+            // Low wet air sits in the cut. The upper trail rises above it
+            // gradually, preserving depth cues along the opposite slopes.
+            float high=SmoothStep(0,1,InverseLerp(34,171,transform.position.y));
+            fog.meanFreePath.value=baseFog*Lerp(1.246f,1.06f,Darkness)*(1+high*1.34f);
+            fog.maximumHeight.value=319;
+            fog.tint.value=Color.Lerp(haze,new Color(.82f,.849f,.93f),.79f);
             int stage=RoundToInt(Darkness*72);
             if(stage==skyStep)return;
             skyStep=stage;
             float a=stage/72f;
             sky.desiredLuxValue.value=baseSky*Pow(1.38f*skyLux/baseSky,a);
-            fog.meanFreePath.value=Lerp(baseFog,baseFog*.886f,a);
             (RenderPipelineManager.currentPipeline as HDRenderPipeline)?.RequestSkyEnvironmentUpdate();
         }
 
@@ -128,26 +166,42 @@ namespace Alder
                 if(black&&c.street&&Abs(c.source.transform.position.z)<20)weight*=1-Outage;
                 if((Abs(weight-levels[i])<.0005f&&weight>0&&weight<1)||weight==levels[i])continue;
                 levels[i]=weight;
-                c.source.intensity=c.startPower*weight;
+                if(c.street){
+                    // The lamp, its diffuser, rain and pavement all follow one
+                    // ballast. A brownout dims the halo with the filament.
+                    c.source.color=Color.Lerp(new Color(1,.698f,.413f),lampGlass[i],.29f);
+                    c.source.shapeRadius=.144f;
+                }
+                c.source.intensity=c.startPower*weight*DesignLevel(c);
                 if(!c.diffuser)continue;
                 property.Clear();
                 // HDRP emission is already in linear units. A second colour-space conversion
                 // would clip the diffuser to a large white disc in the mist.
-                property.SetVector("_EmissiveColor",(Vector4)(c.emission*weight));
+                var radiance=c.emission*weight;
+                if(c.street)radiance*=new Color(1.75f,1.34f,.91f);
+                property.SetVector("_EmissiveColor",(Vector4)radiance);
                 c.diffuser.SetPropertyBlock(property,c.slot);
             }
             if(lastService)lastService.Tick(story);
         }
         void OnDisable(){
             if(!live)return;
-            foreach(var c in circuits){
-                if(c.source)c.source.intensity=c.startPower;
+            for(int i=0;i<circuits.Length;i++){
+                var c=circuits[i];
+                if(c.source){
+                    c.source.intensity=c.startPower;
+                    if(c.street||lampGlass[i].a>0){c.source.color=lampGlass[i];c.source.shapeRadius=sourceRadius[i];}
+                }
                 if(c.diffuser)c.diffuser.SetPropertyBlock(null,c.slot);
             }
             if(lastService)lastService.Rest();
             if(sky)sky.desiredLuxValue.value=baseSky;
             if(exposure)exposure.fixedExposure.value=baseEV;
-            if(fog)fog.meanFreePath.value=baseFog;
+            if(fog){
+                fog.meanFreePath.value=baseFog;
+                fog.maximumHeight.value=fogTop;
+                fog.tint.value=haze;
+            }
             if(weather&&weather.sun)weather.sun.intensity=weather.stormLux;
             if(levels!=null)Array.Fill(levels,-1f);
             skyStep=-1;
