@@ -13,38 +13,41 @@ namespace Alder
         // family of steeper joints. The bituminous seams are recessed, so the
         // flashlight catches a chipped silver lip before it finds the next ledge.
         static void Bench(Cut c,FinishType k,Vector3 p,int sign,float half,float h,
-                          float depth,float inclination,float pitch,float seed,bool vault=false)
+                          float depth,float inclination,float pitch,float seed)
         {
             const int rows=6;
-            float joint=.15f*Cos(seed*7.39f);
-            int cols=Clamp(CeilToInt(half*1.9f),4,7);
+            float joint=.369f*Cos(seed*7.39f);
+            float bite=.5f+.42f*Sin(seed);
+            int cols=Clamp(CeilToInt(half*2.6f),5,10);
             int start=c.points.Count;
             for(int i=0;i<=cols;i++){
                 float v=i/(float)cols;
                 float length=half*(v*2-1);
                 float ramp=inclination*length;
-                float flaw=Sin(37.79f*i+seed);
-                float turn=i==0||i==cols?.41f+.27f*flaw:1;
-                float width=depth*turn*(1+.11f*flaw);
-                float warp=.089f*flaw+.065f*Cos(v*4.81f+seed);
+                float flaw=.71f*Sin(7.73f*i+seed)+.29f*Cos(4.34f*seed+2.76f*i);
+                float turn=i==0||i==cols?.334f+.21f*flaw:1-.356f*Max(0,1-Abs(v-bite)*6);
+                float width=depth*turn*(1+.16f*flaw+.08f*Cos(seed*15+i*3.18f));
+                float warp=.128f*flaw+.156f*Cos(v*5.83f+seed);
                 float floor=Level(p.z+length);
                 float off=Centre(p.z+length);
                 int region=Sector(p.z);
-                float span=region==9?4.16f:2.58f;
+                float span=region==9?4.16f:3.03f;
                 if(region==3&&sign>0&&ByPump(p.z+length-region*Length,2.71f))span=4.85f;
                 if(sign<0&&Abs(p.z+length-(region*Length+(region==4||region==7?38:36)))<2.39f)span=3.81f;
                 for(int j=0;j<rows;j++){
                     float lift=j switch{0=>-.58f,1=>-.52f,2=>-.35f,3=>.21f,4=>.38f,_=>.64f};
-                    float notch=j switch{0=>-.82f,1=>.79f,2=>1.05f,3=>1,4=>.91f,_=>-.77f};
-                    float face=notch+pitch*lift*(j is 0 or 5?0:.51f);
-                    float line=length+lift*joint*h+.048f*Sin(seed+7*i+3*j);
-                    float y=ramp+h*(lift+warp);
+                    float notch=j switch{0=>-.82f,1=>.58f,2=>1.01f,3=>1.07f,4=>.64f,_=>-.77f};
+                    float face=notch+pitch*lift*(j is 0 or 5?0:.74f)+.159f*Sin(seed+i*3.051f+j*7.67f);
+                    // Splay the exposed end of each joint so upper and lower
+                    // edges fracture at different depths along the wall.
+                    float splay=(v-.5f)*Min(.74f,half*.31f);
+                    float line=length+lift*joint*h+.09f*Sin(seed+7*i+3*j)+splay*(.74f-Abs(notch));
+                    float y=ramp+h*(lift+warp+.067f*Cos(seed+3*i+2.58f*j));
                     float x=-face*width+.038f*Sin(seed+i+j*7);
                     Vector3 point=p+V(sign*x,y,line);
                     // Keep exposed joints behind the playable shoulders where
                     // a sharp bend cuts obliquely across a split stone.
-                    if(vault)point.y=Max(floor+3.67f,point.y);
-                    else if(point.y<floor+3.51f){
+                    if(point.y<floor+3.91f){
                         point.x=off+sign*Max(span,sign*(point.x-off));
                     }
                     // Length and height cancel on the underside if projected
@@ -52,7 +55,7 @@ namespace Alder
                     // stays registered even when the shelf grows several metres.
                     int b=c.Add(point,line*.36f+seed*.167f,0);
                     if(j==0||i==0)continue;
-                    var paint=j==1?Scour:j==4&&Sin(seed*7)>0?Flowstone:k;
+                    var paint=j==1&&flaw>.26f?Scour:j==4&&Sin(seed*7+i*1.5f)>.89f?Flowstone:k;
                     if(sign>0)c.Quad(paint,b-rows-1,b-1,b,b-rows);
                     else c.Quad(paint,b-rows-1,b-rows,b,b-1);
                 }
@@ -69,12 +72,16 @@ namespace Alder
             for(int q=0;q<=cols;q+=cols){
                 int begin=c.points.Count;
                 bool outward=(q==0)==(sign>0);
-                for(int j=0;j<rows;j++){
-                    var v=c.points[start+q*rows+j];
+                var nose=Vector3.zero;
+                for(int j=0;j<rows;j++)nose+=c.points[start+q*rows+j];
+                nose=nose*(1f/rows)+V(0,0,(q==0?-1:1)*(.056f+.22f*Abs(Sin(seed+q))));
+                c.Add(nose,nose.x*.371f,nose.y*.371f);
+                for(int j=0;j<=rows;j++){
+                    var v=c.points[start+q*rows+j%rows];
                     c.Add(v,v.x*.371f,v.y*.371f);
-                    if(j<2)continue;
-                    if(outward)c.Tri(k,begin,begin+j-1,begin+j);
-                    else c.Tri(k,begin,begin+j,begin+j-1);
+                    if(j<1)continue;
+                    if(outward)c.Tri(k,begin,begin+j,begin+j+1);
+                    else c.Tri(k,begin,begin+j+1,begin+j);
                 }
             }
             for(int i=0;i<cols;i++){
@@ -91,7 +98,7 @@ namespace Alder
         // from the source triangle keeps the root buried on a steep joint.
         static Vector3 UnderLip(Cut c,int start,float half,float dz,float depth)
         {
-            int cols=Clamp(CeilToInt(half*1.9f),4,7);
+            int cols=Clamp(CeilToInt(half*2.6f),5,10);
             float pos=(.5f+.5f*dz/half)*cols;
             int a=start+FloorToInt(pos)*6;
             var x=Vector3.Lerp(c.points[a],c.points[a+1],depth);
@@ -103,19 +110,49 @@ namespace Alder
         // collar, wet apron, several tapered flutes and one pale mineral tip.
         static void Dripstone(Cut rock,Vector3 crown,float breadth,float length,float seed)
         {
-            int sides=length>1.6f?9:6;
+            int sides=length>1.3f?9:7;
             for(int j=0;j<=5;j++){
-                float radius=j switch{0=>1.25f,1=>.79f,2=>.56f,3=>.32f,4=>.139f,_=>.017f};
+                float radius=j switch{0=>1.42f,1=>.76f,2=>.49f+.113f*Sin(seed),3=>.3f,4=>.121f,_=>.022f};
                 float y=j switch{0=>-.26f,1=>.25f,2=>.41f,3=>.67f,4=>.89f,_=>1};
                 for(int i=0;i<=sides;i++){
                     float theta=i*2*PI/sides;
-                    float ripple=1+.34f*Sin(theta*3+seed)+.11f*Sin(j*3.66f+seed*3+theta*2);
+                    float ripple=1+.286f*Sin(theta*3+seed)+.212f*Sin(j*3.66f+seed*3+theta*2);
                     float d=breadth*radius*ripple;
                     var v=crown+V(d*Cos(theta)+y*breadth*.29f*Cos(seed),-length*y,-d*Sin(theta));
                     int b=rock.Add(v,theta*breadth*.45f,y*.53f*length);
                     if(i==0||j==0)continue;
                     rock.Quad(j>=4?Calcite:j<2?Shale:Flowstone,b-sides-2,b-1,b,b-sides-1);
                 }
+            }
+        }
+
+        // Grounded spalls have a broad buried foot, rounded weathered
+        // arrises and a fresh, flatter top. Give the broken face its own UVs.
+        static void Talus(Cut c,FinishType k,Vector3 p,Vector3 half,float seed,float dip)
+        {
+            const int n=9;
+            int start=c.points.Count;
+            float skew=.237f*Cos(7.33f*seed);
+            for(int i=0;i<=n;i++){
+                float a=2*PI*i/n+seed;
+                float rx=Cos(a),rz=-Sin(a);
+                float r=.807f+.128f*Cos(seed*4.36f+a*3)+.079f*Sin(5*a-2*seed);
+                for(int j=0;j<4;j++){
+                    float width=j switch{0=>.86f,1=>1,2=>.79f,_=>.486f};
+                    float lift=j switch{0=>-.86f,1=>.013f,2=>.583f,_=>.817f};
+                    width*=r+.087f*Sin(3.57f*j+a*4);
+                    float x=half.x*(width*rx+lift*skew);
+                    float z=half.z*width*rz;
+                    float y=half.y*(lift+.115f*Sin(3*a+j+seed))+z*dip*.56f;
+                    int id=c.Add(p+V(x,y,z),seed+.409f*a*half.x,.356f*y);
+                    if(i!=0&&j!=0)c.Quad(k,id-5,id-1,id,id-4);
+                }
+            }
+            int apex=c.Add(p+Y*(.97f*half.y),.5f,.5f);
+            for(int i=0;i<=n;i++){
+                var point=c.points[start+4*i+3];
+                int id=c.Add(point,.5f+.46f*(point.x-p.x),.5f+.46f*(point.z-p.z));
+                if(i!=0)c.Tri(k,apex,id-1,id);
             }
         }
 
@@ -159,6 +196,7 @@ namespace Alder
         Cut workspace;
         System.Collections.IEnumerable Fractures(Transform root,int zone)
         {
+            var jointSet=new RoofJoints();
             var random=new Rand(1345+zone*7919);
             float R(float lo,float hi)=>Lerp(lo,hi,(float)random.NextDouble());
             float z0=zone*Length;
@@ -177,70 +215,69 @@ namespace Alder
                     yield return null;
                     float z=z0+t,wide=Width(z),high=Crown(z);
                     bool span=Riven(zone)&&Abs(88-t)<16;
-                    float toe=span?2.49f:zone==9&&t>145?4.25f:3.61f;
-                    float depth=Min(wide-toe,R(.93f,3.57f));
+                    float toe=span?2.69f:zone==9&&t>145?4.25f:3.49f;
+                    float depth=Min(wide-toe,R(1.17f,3.94f));
                     if(depth<.41f)continue;
-                    float pitch=.39f*Sin(2.37f*z);
-                    float dip=sign*(.36f*Sin(z*.077f+zone)+.147f*Cos(.046f*z)+R(-.087f,.087f));
+                    float pitch=.54f*Sin(.212f*z+1.41f*sign)+R(-.175f,.175f);
+                    float joint=PerlinNoise(57+z*.062f,19f+sign*7.79f);
+                    float dip=sign*(.496f*Sin(z*.076f+zone)+.184f*Cos(.046f*z)+R(-.169f,.169f));
                     var baseP=Path(z,wide*sign);
                     float low=span?-2.16f:-.74f;
-                    float height=R(.36f,.91f)*high;
-                    var tint=random.Next(5)==0?Scour:Shale;
-                    for(int j=0;j<12&&low<height;j++){
-                        float h=R(.46f,1.53f)*(j%3==0?.56f:1);
-                        float length=R(1.93f,3.93f);
-                        float overhang=R(.66f,.99f)*depth;
-                        float offset=R(-.64f,.64f);
-                        var middle=baseP+V(.181f*Sin(j*7.53f),low+.43f*h+offset*dip,offset);
-                        if(low>3)overhang+=.37f*Sin(j*3.76f);
-                        var material=j%4==0?Bedrock:j%5==0?Flowstone:tint;
+                    float height=R(.54f,1.13f)*high;
+                    var tint=joint<.28f?Ironstone:joint>.553f?Bedrock:Shale;
+                    // Massive beds grade into thin laminated shale. Opposing
+                    // banks are cut by different joints, with a sharp step
+                    // in both elevation and strike where the two sets meet.
+                    float thickness=Clamp(.23f+joint*1.79f,.6f,1.8f);
+                    float offset=R(-1.17f,1.17f);
+                    int fault=random.Next(1,6);
+                    for(int j=0;j<10&&low<height;j++){
+                        if(j==fault){dip=R(-.78f,.86f);offset+=R(-1.16f,1.16f);}
+                        float h=R(.94f,2.68f)*thickness;
+                        if(j==fault-1||random.Next(6)==0)h*=.39f;
+                        float length=R(1.51f,4.17f);
+                        float overhang=R(.627f,1.154f)*depth;
+                        offset=Clamp(offset+R(-.674f,.674f),-1.66f,1.66f);
+                        var middle=baseP+V(.381f*Sin(j*7.53f),low+.43f*h+offset*dip,offset);
+                        if(low>3)overhang+=.47f*Sin(j*3.76f);
+                        var material=j==fault?Flowstone:random.Next(4)==0?Bedrock:tint;
                         int anchor=rock.points.Count;
                         Bench(rock,material,middle,sign,length,h,overhang,dip,pitch,R(1,272));
-                        if(low>1.8f&&j%4==1){
-                            for(int i=0;i<4;i++){
+                        if(low>2.73f&&j==fault){
+                            for(int i=0;i<5;i++){
                                 float a=R(-.74f,.74f);
                                 var lip=UnderLip(rock,anchor,length,a,.88f+.035f*Sin(i));
-                                Dripstone(rock,lip,R(.036f,.143f),R(.26f,.925f),i*1.27f+t);
+                                if(lip.y<baseP.y+2.1f)continue;
+                                Dripstone(rock,lip,R(.042f,.19f),R(.196f,1.032f),i*1.27f+t);
                             }
                         }
-                        low+=h*R(.82f,1.12f);
+                        low+=h*R(.747f,1.082f);
                     }
                     var hook=baseP-sign*X*depth*.37f;
-                    // Keep the middle 4.8 metres clear for the regulator, player
+                    // Keep the middle 5.6 metres clear for the regulator, lairs
                     // and independent landing checks, including in the narrows.
-                    Stop(root,hook+Y*(span?0:1.14f),V(depth*.87f,span?4.08f:3.31f,2.74f));
+                    float wallDepth=depth*.84f;
+                    float clearance=span?2.74f:2.93f;
+                    float away=Max(Centre(z-1.34f)*sign,Centre(z+1.34f)*sign);
+                    hook.x=sign*Max(hook.x*sign,away+clearance+.5f*wallDepth);
+                    Stop(root,hook+Y*(span?0:1.14f),V(wallDepth,span?4.08f:3.31f,2.74f));
                     if(span)continue;
-                    float broken=R(.53f,1.61f);
+                    float broken=R(.58f,1.48f);
                     for(int j=0;j<12;j++){
                         float zz=z+R(-1.94f,1.94f);
                         float size=(j<3?R(.54f,1.06f):R(.09f,.47f))*broken;
-                        float x=sign*Min(Width(zz)-.48f,Max(2.72f+size,wide-R(.19f,1.67f)*depth));
+                        float x=sign*Max(2.97f+size,Min(Width(zz)-.32f,wide-R(.19f,1.67f)*depth));
                         if(zone==3&&sign>0&&ByPump(zz-z0,3.42f+size))x=Max(4.61f+size,Abs(x));
                         if(zone==9&&t>146)x=sign*Max(3.71f+size,Abs(x));
                         if(sign<0&&Abs(t-(zone==4||zone==7?38:36))<4.51f)x=-Max(3.94f+size,Abs(x));
-                        var p=Path(zz,x)+Y*(Foot(zz,x)-size*.14f);
-                        rock.Chip(j%4==0?Flowstone:tint,p,V(size,size*R(.58f,1.28f),size*R(1,1.49f)),R(1,329),8,dip+.59f*Cos(j*9),true);
-                    }
-                    if(zone==0&&t<7||zone==9&&t>122)continue;
-                    // A slab cut into the ceiling with small teeth at its seam.
-                    // Bury the high edge so it cannot float below a higher vault.
-                    float across=R(.09f,.84f)*wide;
-                    float y=high*(.61f+.39f*Sqrt(1-across*across/(wide*wide)));
-                    var crest=Path(z,sign*across)+Y*(y+.409f);
-                    float pend=Min(y-4.03f,R(1.33f,2.51f));
-                    if(pend<.52f)continue;
-                    int edge=rock.points.Count;
-                    float band=R(2.2f,4.71f);
-                    Bench(rock,tint,crest,sign,band,pend*2.2f,wide*R(.19f,.44f),dip,pitch,t,true);
-                    if(random.Next(3)==1)continue;
-                    int count=random.Next(4,10);
-                    for(int j=0;j<count;j++){
-                        float dz=R(-.97f,.97f);
-                        float tall=R(.43f,Min(3.91f,y-pend-3.53f));
-                        var lip=UnderLip(rock,edge,band,dz,.71f+.126f*Cos(j*7.94f));
-                        Dripstone(rock,lip,R(.149f,.357f),Max(.147f,Min(lip.y-baseP.y-3.38f,tall+.49f*pend)),t*10.93f+j);
+                        var p=Path(zz,x)+Y*(Foot(zz,x)-size*.177f);
+                        var kind=j%4==0?Flowstone:tint;
+                        var half=V(size,size*R(.54f,1.31f),size*R(.72f,1.31f));
+                        if(j<4)Talus(rock,kind,p,half,R(1,327),dip);
+                        else rock.Chip(kind,p,half,R(1,329),7,dip*.43f+.32f*Cos(j*9),true);
                     }
                 }
+                foreach(var step in jointSet.Place(rock,z0+lower,z0+upper))yield return step;
                 // Wet shattered gravel gathers at the edge of the trodden
                 // strip, leaving muddy water in the central shallow depressions.
                 for(int j=0;j<132;j++){

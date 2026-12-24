@@ -162,7 +162,7 @@ namespace Alder
                 }
                 motor.enabled=false;transform.position=SeatPosition;
                 motion=Vector2.zero;up=WaterDepth=grace=buffered=0;
-                grounded=true;SetAim(Heading,AboardWagon?3+Mathf.DeltaAngle(0,Car.transform.eulerAngles.x):9);
+                grounded=true;SetAim(Heading,AboardWagon?(WagonSeat==0?0:3)+Mathf.DeltaAngle(0,Car.transform.eulerAngles.x):9);
             }
             if(!immediate)
             {

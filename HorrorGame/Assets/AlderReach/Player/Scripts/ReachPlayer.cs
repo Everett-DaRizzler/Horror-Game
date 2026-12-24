@@ -27,7 +27,8 @@ namespace Alder
         public bool Grounded => grounded;
         public float Speed => motion.magnitude;
         public bool Lamp => lamp;
-        public bool BeamOn => lamp&&!FlareSelected&&!Incapacitated;
+        // Stow the hand light at the wheel. Preserve the switch for dismount.
+        public bool BeamOn => lamp&&!FlareSelected&&!Incapacitated&&!(AboardWagon&&WagonSeat==0);
         public bool Speaking => speaking;
         public Vector2 Travel => motion;
         public float Vertical => up;
@@ -202,7 +203,7 @@ namespace Alder
             body.torchRaised=lamp||FlareSelected;
             body.seated=Seated;body.lookYaw=DeltaAngle(Heading,yaw);
             WagonPose();
-            body.Pose(motion,grounded,up,pitch,draw,effort,Local&&!review,dt,WaterDepth);
+            body.Pose(motion,grounded,up,DriverRigPitch,draw,effort,Local&&!review,dt,WaterDepth);
             fingers.SetBlendShapeWeight(0,100*body.leftGrip);
             faceTime+=dt;
             if(expression&&(!Local||review))

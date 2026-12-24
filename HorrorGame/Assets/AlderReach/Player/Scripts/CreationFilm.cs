@@ -6,24 +6,24 @@ namespace Alder
     public sealed partial class CreationPassage
     {
         Transform cast;
-        readonly PlayerPose[] divers=new PlayerPose[5];
+        PlayerPose[] divers=System.Array.Empty<PlayerPose>();
         float savedLens;
         bool lensHeld;
-        int splash;
         float curtain;
         static float Ease(float a,float b,float t)=>SmoothStep(0,1,InverseLerp(a,b,t));
         void TakeLens(){
             if(!lensHeld){savedLens=eye.fieldOfView;lensHeld=true;}
             curtain=1;
         }
-        void BeginFilm(){
+        void BeginFilm(int players){
             TakeLens();BeginSound();Sound(0);
-            // The five witnesses are copies of the actual rig. Keep the network
-            // behaviours off and drive the same articulated pose as a real fall.
-            cast=Node(null,"Five witnesses",Well);
+            // Hide network avatars while their owner positions catch up.
+            // Only these unnetworked copies should be visible at the rim.
+            ConcealParty();
+            cast=Node(null,"Well party",Well);
             cast.gameObject.SetActive(false);
-            splash=0;
-            for(int i=0;i<5;i++){
+            divers=new PlayerPose[players];
+            for(int i=0;i<divers.Length;i++){
                 var copy=Instantiate(game.player,cast);
                 copy.name="Memory "+(i+1);
                 foreach(var behaviour in copy.GetComponentsInChildren<MonoBehaviour>(true))behaviour.enabled=false;
@@ -46,22 +46,25 @@ namespace Alder
             eye.transform.SetPositionAndRotation(p,Quaternion.LookRotation(point-p,Vector3.up)*Quaternion.Euler(0,0,roll));
             eye.fieldOfView=fov;
         }
-        void Descent(float t){
+        void Descent(float t,float duration){
             if(!cast)return;
-            float clock=(t-2.2f)/2.48f;
-            for(int i=0;i<5;i++){
+            for(int i=0;i<divers.Length;i++){
                 var rig=divers[i];
                 var actor=rig.GetComponentInParent<ReachPlayer>();
                 if(!actor)continue;
-                float a=i switch{0=>.80f,1=>3.76f,2=>-.82f,3=>2.54f,_=>.018f};
-                float u=(clock-i)*2.48f;
+                // With one or two people, put the lead on the far side of
+                // the well so the camera sees the jumper in profile.
+                int mark=divers.Length<=2&&i==0?2:i;
+                // Leave a visible gap between the rear jumper and the winch post.
+                float a=mark switch{0=>.80f,1=>3.20f,2=>divers.Length==5?-1.07f:-.82f,3=>2.54f,_=>.018f};
+                float u=t-2.2f-i*PassageState.JumpSpacing;
                 if(u>1.91f){actor.gameObject.SetActive(false);continue;}
                 float stride=Ease(-.52f,.48f,u);
                 float leap=Clamp01((u-.29f)/.87f);
                 float height=4.2f*leap*(1-leap)-.13f*leap-3.5f*Pow(Max(0,u-1.055f),2);
                 float reach=Lerp(2.31f+.14f*Sin(i*4.6f),1.77f,stride)*(1-Ease(.27f,1.14f,u));
                 // A shoulder turn before crossing the parapet. Clear the two posts.
-                a=LerpAngle(a*Rad2Deg,(i==1||i==3?180:0)+(i-2)*3,stride)*Deg2Rad;
+                a=LerpAngle(a*Rad2Deg,(mark==1||mark==3?180:0)+(mark-2)*3,stride)*Deg2Rad;
                 var radial=new Vector3(Sin(a),0,Cos(a));
                 actor.transform.position=Well+radial*reach+Vector3.up*(height+.036f);
                 actor.transform.rotation=Quaternion.LookRotation(-radial);
@@ -72,22 +75,30 @@ namespace Alder
                     foreach(int j in new[]{5,12})rig.joints[j].Rotate(-42*h,0,j==5?-20*h:20*h,Space.Self);
                     rig.joints[2].Rotate(13*h,0,0,Space.Self);
                 }
-                if(u>1.24f&&splash==i){splash++;Sound(2);}
             }
-            // Stay inside the gap between the maple and the garage for the reverse shot.
-            float arc=Ease(5,9.9f,t);
-            float angle=1.974f+.144f*arc;
-            float radius=3.85f-.57f*arc;
-            var look=Well+Vector3.up*1.08f;
-            if(t<5)Frame(Well+new Vector3(4.75f,3.43f+t*.38f,2.84f-t*.23f),look,53);
-            else if(t<9.9f)Frame(Well+new Vector3(Sin(angle)*radius,1.6f+t*.12f,Cos(angle)*radius),look,51,-1.5f);
-            else if(t<14.58f)Frame(Well+new Vector3(-2.31f,6.5f-.36f*(t-10),2.22f),Well+Vector3.up*.54f,49);
-            else Frame(Well+new Vector3(0,3.93f-2.55f*Ease(14.58f,16,t),.47f),Well,57,4);
-            curtain=Max(1-Ease(0,.85f,t),Ease(15.06f,15.86f,t));
+            // The camera follows the available jumps. The final shaft shot
+            // and the entire title stay the same length for every party.
+            float remaining=duration-t;
+            if(remaining<=5.42f){
+                Frame(Well+new Vector3(0,3.93f-2.55f*(1-Ease(4,5.42f,remaining)),.47f),Well,57,4);
+            }else if(divers.Length==1||t<4.32f){
+                Frame(Well+new Vector3(4.75f,3.43f+t*.38f,2.84f-t*.23f),Well+Vector3.up*1.08f,53);
+            }else if(remaining>8.65f){
+                // Stay inside the gap between the maple and the garage.
+                float arc=Ease(4.32f,duration-8.65f,t);
+                float angle=1.974f+.144f*arc;
+                float radius=3.85f-.57f*arc;
+                Frame(Well+new Vector3(Sin(angle)*radius,2.2f+.58f*arc,Cos(angle)*radius),Well+Vector3.up*1.08f,51,-1.5f);
+            }else{
+                Frame(Well+new Vector3(-2.31f,4.85f+.5f*(remaining-5.42f),2.22f),Well+Vector3.up*.54f,49);
+            }
+            curtain=Max(1-Ease(0,.85f,t),1-Ease(4.14f,4.94f,remaining));
         }
         readonly System.Collections.Generic.List<Renderer> concealed=new System.Collections.Generic.List<Renderer>();
         void BeginAscent(){
-            TakeLens();Sound(1);
+            TakeLens();Sound(1);ConcealParty();
+        }
+        void ConcealParty(){
             if(!eye.enabled)return;
             foreach(var p in ReachPlayer.Walkers){
                 if(!p||!p.InWorld(game))continue;
@@ -116,6 +127,7 @@ namespace Alder
             foreach(var draw in concealed)if(draw)draw.forceRenderingOff=false;
             concealed.Clear();
             if(cast){cast.gameObject.SetActive(false);Destroy(cast.gameObject);cast=null;}
+            divers=System.Array.Empty<PlayerPose>();
             if(lensHeld&&eye){eye.fieldOfView=savedLens;lensHeld=false;}
             if(hatch)hatch.localPosition=Cover;
             if(walker&&walker.Local&&!walker.Seated&&walker.motor)walker.motor.enabled=true;

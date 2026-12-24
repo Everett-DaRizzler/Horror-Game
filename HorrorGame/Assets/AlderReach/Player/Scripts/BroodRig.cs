@@ -11,14 +11,8 @@ namespace Alder
     {
         // Pallor.py exports a common, fully articulated pump crew uniform plus
         // three individually sculpted head and shoulder casts in the same bind pose.
-        readonly Apparition[] brood=new Apparition[3], startle=new Apparition[3];
         readonly Dictionary<string,(Mesh mesh, Material[] paints)> skins=new Dictionary<string,(Mesh, Material[])>();
         Material[] tissues;
-        Transform portrait;
-        Light rim, portraitKey, portraitEdge;
-        float attackDistance;
-        Vector3 oldFoot;
-        Apparition impression;
         void DyeBrood()
         {
             if(tissues!=null)return;
@@ -145,15 +139,15 @@ namespace Alder
         static Vector3 FacePoint(Apparition rig)=>rig.head.TransformPoint(0,-.029f,.112f);
         internal void MeterBrood(Vector3 at,Vector3 view,ref float range,ref float gain)
         {
-            if(impression&&impression.gameObject.activeSelf){
-                gain=.0015f;return;
+            if(colony==null)return;
+            foreach(var r in colony){
+                if(!r.posed||!r.rig||!r.rig.isActiveAndEnabled)continue;
+                var delta=FacePoint(r.rig)-at;
+                float d=delta.magnitude;
+                if(d>=7||Vector3.Dot(delta.normalized,view)<.61f)continue;
+                range=Min(d,range);
+                gain=Min(gain,Lerp(.082f,.81f,Ease(.73f,6.8f,d)));
             }
-            if(!animal||!animal.gameObject.activeSelf||beast<0)return;
-            var delta=FacePoint(brood[beast])-at;
-            float d=delta.magnitude;
-            if(d>=7||Vector3.Dot(delta.normalized,view)<.61f)return;
-            range=Min(d,range);
-            gain=Min(gain,Lerp(.082f,.81f,Ease(.73f,6.8f,d)));
         }
     }
 }

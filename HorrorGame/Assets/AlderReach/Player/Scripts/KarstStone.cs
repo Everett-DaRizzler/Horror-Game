@@ -6,38 +6,72 @@ namespace Alder
 {
     public sealed partial class Karst
     {
-        // Cross sections close around +Z. Their inner faces are visible from
-        // below and form a continuous non-convex collider through every portal.
+        // A surveyed section has two independently eroded shoulders and an
+        // offset ridge. Its high side changes gradually down the valley.
+        // The asymmetric section also provides the attachment surface for
+        // suspended slabs. It never depends on when a band was streamed in.
+        readonly struct Section
+        {
+            public readonly float z,x,y,rise,width,left,right,west,east;
+            readonly float crease,slope,low,iron,top,style;
+            public Section(float z)
+            {
+                this.z=z;
+                x=Centre(z);y=Level(z);width=Width(z);rise=Crown(z);
+                iron=Sector(z)==9?Iron(z):0;
+                float bias=Sin(z*.104f)+.59f*Sin(z*.221f+.37f);
+                float drift=.164f*width*(.77f*Sin(.17f*z)+.29f*Cos(.381f*z));
+                float pinch=.41f*Cos(z*.47f)+.22f*Sin(z*.981f);
+                left=Max(3.96f,width-drift+.78f*pinch);
+                right=Max(3.96f,width+drift-.89f*pinch);
+                west=Max(4.07f,rise*(.57f-.113f*bias));
+                east=Max(4.07f,rise*(.639f+.138f*bias));
+                crease=width*(.263f*Sin(z*.106f)+.15f*Sin(z*.219f+6));
+                slope=.153f*Sin(z*.098f+.55f);
+                low=6.17f+.44f*Sin(z*.159f);
+                top=rise*(1.071f+.089f*Sin(z*.138f+.78f));
+                style=.49f+.43f*Sin(z*.087f);
+            }
+
+            public float Roof(float offset)
+            {
+                bool towardEast=offset>crease;
+                float far=towardEast?right:-left;
+                float t=Clamp01((offset-crease)/(far-crease));
+                float side=towardEast?east:west;
+                // Angular fracture line, offset pocket and dissolved fluting.
+                float s=offset+.283f*z;
+                float seam=Abs(Repeat(s*.231f+.16f*Sin(z*.255f),1)-.5f);
+                float gouge=1.46f*Max(0,1-9*seam);
+                float rock=(PerlinNoise(80+s*.52f,72+.327f*z)-.46f)*1.57f;
+                float block=.42f*Sin(s*2.16f-z*.31f)+.19f*Sin(z*3.23f+offset);
+                float profile=Lerp(t,t*t*t,style);
+                float height=Lerp(top,side,profile)+(1-t*t)*(gouge+rock+block+slope*offset);
+                return y+Max(Lerp(4.03f,low,1-Blend(1.12f,3.83f,Abs(offset)))+.35f*iron,height);
+            }
+        }
+
+        // The floor and both walls share physical edges. Each turn gets a
+        // separate UV chart so a high arch cannot stretch the side textures.
         MeshRenderer Hull(Transform root,int zone)
         {
-            var shell=new Cut(16400);
-            const int bed=20,side=10,roof=24,perimeter=bed+2*side+roof;
+            const int bed=20,side=10,roof=24;
+            const int stride=bed+2*side+roof+4;
             int begin=zone==0?-19:zone*(int)Length;
             int finish=(zone+1)*(int)Length+(zone==9?76:0);
+            var shell=new Cut(stride*(finish-begin+1)+stride*3);
             for(int row=begin;row<=finish;row++){
                 float z=row;
-                float x=Centre(z);
-                float width=Width(z),rise=Crown(z);
-                float y=Level(z);
+                var profile=new Section(z);
+                float x=profile.x,y=profile.y,width=profile.width;
                 float pit=Riven(zone)?Blend(75,76,z-begin)*(1-Blend(100,101,z-begin)):0;
                 float rFloor=y-pit*Drop;
                 int rowStart=shell.points.Count;
-                void Stitch(Vector3 v,FinishType finishType,int column)
+                void Stitch(Vector3 p,FinishType k,int column,float u,float v,bool cut=false)
                 {
-                    // The old arc-length unwrap stretched a limestone crack into a
-                    // metre-wide diagonal when a boulder on the same ring moved.
-                    // Use the fixed survey frame for the bed, wall and crown.
-                    bool east=column>bed&&column<=bed+side;
-                    bool west=column>bed+side+roof;
-                    bool wall=east||west;
-                    float u=wall?(east?v.y:-v.y):v.x;
-                    float skew=wall?(.21f*z+.16f*Sin(.13f*z)):0;
-                    int j=shell.Add(v,(u+skew)*(wall?.48f:.32f),z*(wall?.268f:.36f));
-                    if(row==begin||column==0)return;
-                    // The viewing shaft cuts right through the crown. There is
-                    // no sky card sitting below the ceiling to hide the seam.
-                    if(row> -2&&row<=2&&column>bed+side+11&&column<=bed+side+13)return;
-                    shell.Quad(finishType,j-2-perimeter,j-1,j,j-1-perimeter);
+                    int i=shell.Add(p,u,v);
+                    if(row==begin||column==0||cut)return;
+                    shell.Quad(k,i-1-stride,i-1,i,i-stride);
                 }
                 for(int i=0;i<=bed;i++){
                     float h=2f*i/bed-1;
@@ -45,55 +79,55 @@ namespace Alder
                     float rough=Blend(2.38f,4.8f,Abs(localX))*(1-pit);
                     float drape=rough*(.19f+Abs(h)*.54f+.21f*Sin(localX*3+.62f*z));
                     if(i==0||i==bed)drape=0;
-                    Stitch(V(x+localX,rFloor+drape,z),Scree,i);
+                    Stitch(V(x+localX,rFloor+drape,z),Scree,i,(x+localX)*.32f,z*.36f);
                 }
-                // Smooth shoulders meet ledged, displaced stratigraphy. Avoid
-                // lateral drift at both the crown seam and the pit floor.
-                Vector3 Shoulder(float sign,int j)
+                void Flank(int sign)
                 {
-                    float t=j/(float)side;
-                    float yp=Lerp(rFloor,y+rise*.61f,t);
-                    float f=t*(1-t)*4;
-                    float joint=yp+sign*(.347f*z+1.3f*Sin(.053f*z));
-                    float layer=Repeat(joint*.71f,1);
-                    float facet=PerlinNoise(z*.523f+sign*157,yp*.84f+32);
-                    float bulge=f*(.73f*layer+.41f*Cos(joint*.98f)+1.31f*(facet-.5f));
-                    yp+=f*.261f*Sin(24.38f*j+z*.79f);
-                    return V(x+sign*(width+bulge),yp,z);
-                }
-                for(int j=1;j<=side;j++)
-                    Stitch(Shoulder(1,j),Shale,bed+j);
-                for(int j=1;j<=roof;j++){
-                    float a=j*PI/roof;
-                    float span=width*Cos(a);
-                    if(row>=-2&&row<=2&&Abs(j-12)<=1){
-                        float extent=Abs(row)==2?1.39f:2.06f;
-                        span=(12-j)*extent;
+                    float extent=sign==1?profile.right:profile.left;
+                    float shoulder=profile.Roof(extent*sign);
+                    float dip=.373f*z+1.38f*Sin(z*.121f);
+                    float seam=.94f*Sin(z*.367f+sign*3.48f);
+                    for(int j=0;j<=side;j++){
+                        float t=sign==1?j/(float)side:(side-j)/(float)side;
+                        float f=t*(1-t)*4;
+                        float yp=Lerp(rFloor,shoulder,t);
+                        float joint=yp+sign*dip;
+                        float ledge=Repeat(.515f*joint,1)-.28f;
+                        float cut=PerlinNoise(z*.43f+sign*173,yp*.627f+91)-.49f;
+                        float inner=Lerp(width,extent,t);
+                        float off=inner+f*(.93f*ledge+.596f*Cos(joint*1.28f)+.64f*seam+1.55f*cut);
+                        yp+=f*.143f*Sin(j*27.31f+.68f*z);
+                        var p=V(x+sign*Max(3.87f,off),yp,z);
+                        Stitch(p,Bedrock,j,.382f*yp,.32f*z+sign*.109f*yp);
                     }
-                    float grain=span+.28f*z+.46f*Sin(.62f*z);
-                    float noise=Sin(a)*(.62f*Cos(grain*1.54f)+.31f*Sin(grain*3.69f)
-                                      +.76f*(PerlinNoise(grain*.83f,z*.39f)-.53f));
-                    float top=y+rise*(.61f+.39f*Sin(a))+noise;
-                    if(row>=-2&&row<=2&&Abs(j-12)<=1)top=20;
-                    Stitch(V(x+span,top,z),Shale,bed+side+j);
                 }
-                for(int j=1;j<=side;j++)
-                    Stitch(Shoulder(-1,side-j),Shale,bed+side+roof+j);
+                Flank(1);
+                for(int j=0;j<=roof;j++){
+                    float t=1-2*j/(float)roof;
+                    float d=t*(t>0?profile.right:profile.left);
+                    bool bore=Abs(row)<=2&&Abs(j-12)<=1;
+                    if(bore)d=(12-j)*(Abs(row)==2?1.39f:2.06f);
+                    float top=bore?20:profile.Roof(d);
+                    // Real opening right through the lining.
+                    bool hole=row> -2&&row<=2&&(j==12||j==13);
+                    Stitch(V(x+d,top,z),Bedrock,j,(x+d)*.352f,z*.345f,hole);
+                }
+                Flank(-1);
                 if((zone==0&&row==begin)||(zone==9&&row==finish)){
-                    // Place the cap after the last row to keep row strides fixed.
+                    // Cap vertices are appended after all sections below.
                     capRows[zone==0?0:1]=rowStart;
                 }
             }
-            if(zone==0||zone==9)
-            {
+            if(zone==0||zone==9){
                 int rowStart=capRows[zone==0?0:1];
                 float z=zone==0?begin:finish;
                 var middle=Path(z)+Y*(.32f*Crown(z));
-                for(int j=0;j<perimeter;j++){
+                for(int j=0;j<stride-1;j++){
+                    if(j==bed||j==bed+side+1||j==bed+side+roof+2)continue;
                     var a=shell.points[rowStart+j];var b=shell.points[rowStart+j+1];
                     int s=shell.Add(a,a.x*.38f,a.y*.38f);
                     shell.Add(b,b.x*.38f,b.y*.38f);shell.Add(middle,middle.x*.38f,middle.y*.38f);
-                    if(zone==0)shell.Tri(Shale,s,s+1,s+2);else shell.Tri(Shale,s+1,s,s+2);
+                    if(zone==0)shell.Tri(Bedrock,s,s+1,s+2);else shell.Tri(Bedrock,s+1,s,s+2);
                 }
             }
             return Cast(root,shell,"Basin and undercut limestone",true);

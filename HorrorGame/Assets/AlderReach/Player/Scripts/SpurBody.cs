@@ -11,6 +11,9 @@ namespace Alder
         readonly List<Object> owned=new List<Object>();
         readonly Transform[] tyres=new Transform[4];
         readonly List<Light> dipped=new List<Light>();
+        static readonly Vector3 WheelHub=new Vector3(-.395f,.809f,.566f);
+        const float RoadPower=620000;
+        Texture2D reflector;
         Transform rim;
         Light courtesy;
         Material tail;
@@ -61,16 +64,42 @@ namespace Alder
                     NumberPlate(part,print);
             }
             levels[0].renderers=detail.ToArray();lod.SetLODs(levels);lod.RecalculateBounds();
+            reflector=RoadPattern();
             foreach(var bulb in car.GetComponentsInChildren<Light>(true)){
                 if(bulb.type==LightType.Spot){
-                    bulb.range=72;
-                    bulb.spotAngle=47;bulb.innerSpotAngle=22;
-                    bulb.transform.localRotation=Quaternion.Euler(4.4f,Sign(bulb.transform.localPosition.x)*4,0);
-                    if(bulb.TryGetComponent<HDAdditionalLightData>(out var hd))hd.volumetricDimmer=.09f;
+                    // Lift the effective reflector origin a little above the
+                    // bumper so the wet asphalt also receives the near beam.
+                    bulb.transform.localPosition+=Vector3.up*.178f;
+                    bulb.spotAngle=58;bulb.innerSpotAngle=36;
+                    bulb.transform.localRotation=Quaternion.Euler(2.22f,Sign(bulb.transform.localPosition.x)*1.86f,0);
+                    bulb.shapeRadius=.074f;
+                    bulb.color=new Color(1,.897f,.748f);
+                    if(bulb.TryGetComponent<HDAdditionalLightData>(out var hd))hd.volumetricDimmer=.007f;
                     dipped.Add(bulb);
                 }else courtesy=bulb;
             }
             Lamps(false,false);
+        }
+
+        // Share one soft reflector profile between the two authored fixtures.
+        // Keep a broad, continuous wash across both verges even on bends.
+        // The native spot falloff softens the perimeter of the lens.
+        Texture2D RoadPattern()
+        {
+            const int size=128;
+            var pattern=Keep(new Texture2D(size,size,TextureFormat.RGBA32,true,true){
+                name="North Spur 06  /  fluted headlamp lens",
+                wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear
+            });
+            var pixels=new Color32[size*size];
+            for(int y=0;y<size;y++)for(int x=0;x<size;x++){
+                float u=(x+.5f)*(2f/size)-1,v=(y+.5f)*(2f/size)-1;
+                float core=SmoothStep(1,0,InverseLerp(.042f,1,u*u*2.55f+v*v*6.1f));
+                byte value=(byte)RoundToInt(255*(.76f+.24f*core));
+                pixels[y*size+x]=new Color32(value,value,value,255);
+            }
+            pattern.SetPixels32(pixels);pattern.Apply(true,true);
+            return pattern;
         }
 
         void NumberPlate(MeshFilter part,int slot)
@@ -125,8 +154,7 @@ namespace Alder
             for(int k=0;k<count;k++){
                 var node=new GameObject(gear?"Wheel  /  "+(k+1):"Steering wheel").transform;
                 node.SetParent(part.transform,false);
-                var pivot=gear?new Vector3(k<2?-HalfTrack:HalfTrack,Radius,(k%2==0?-1:1)*HalfAxle):
-                    new Vector3(-.395f,.809f,.566f);
+                var pivot=gear?new Vector3(k<2?-HalfTrack:HalfTrack,Radius,(k%2==0?-1:1)*HalfAxle):WheelHub;
                 node.localPosition=pivot;
                 if(gear)tyres[k]=node;else rim=node;
                 var mesh=Keep(new Mesh{name=node.name});
@@ -150,22 +178,45 @@ namespace Alder
             }
         }
 
-        bool lamps,stops;
+        bool lamps,stops,lampsReady;
         void Lamps(bool running,bool slowing)
         {
-            lamps=running;stops=slowing;
-            foreach(var bulb in dipped){
-                bulb.range=running?72:12;
-                bulb.lightUnit=LightUnit.Lumen;
-                bulb.intensity=running?3600:110;
+            if(!lampsReady||running!=lamps){
+                lampsReady=true;lamps=running;
+                foreach(var bulb in dipped){
+                    bulb.cookie=running?reflector:null;
+                    bulb.range=running?164:12;
+                    bulb.lightUnit=running?LightUnit.Candela:LightUnit.Lumen;
+                    bulb.intensity=running?RoadPower:110;
+                }
+                if(courtesy)courtesy.intensity=running?12:38;
             }
-            if(courtesy)courtesy.intensity=running?12:38;
+            stops=slowing;
             if(tail&&rearGlow.maxColorComponent>0f)tail.SetColor("_EmissiveColor",rearGlow*(slowing?10:running?2:1));
+        }
+
+        // A wall just off the bumper should not bleach the entire cabin.
+        // Meter each side separately and bring the output back up smoothly
+        // as the car clears a gate. The level probe ignores the pavement.
+        void MeterRoad(float dt)
+        {
+            var axis=car.transform.forward;
+            foreach(var bulb in dipped){
+                float target=RoadPower;
+                if(Physics.Raycast(bulb.transform.position+axis*.056f,axis,out var hit,8,Solid,
+                    QueryTriggerInteraction.Ignore)&&hit.transform!=car.transform&&hit.normal.y<.72f){
+                    target*=Max(.002f,hit.distance*hit.distance/64f);
+                }
+                float old=bulb.intensity;
+                float value=Min(target,old+RoadPower*3.4f*dt);
+                if(value!=old)bulb.intensity=value;
+            }
         }
 
         void Present(float dt,float distance,float was)
         {
             if(lamps!=pose.running||stops!=(pose.braking&&pose.running))Lamps(pose.running,pose.braking&&pose.running);
+            if(pose.running)MeterRoad(dt);
             if(pose.running||was!=0||pose.speed!=0||distance!=0||pose.steer!=0||engine){
                 roll=Repeat(roll+distance/Radius*Rad2Deg,360f);
                 for(int i=0;i<tyres.Length;i++)if(tyres[i])

@@ -93,6 +93,19 @@ namespace Alder
         internal bool MovingWagon=>AboardWagon&&Abs(game.wagon.Speed)>1.25f;
         Vector3 SeatPosition=>AboardWagon?game.wagon.Seat(WagonSeat):Car.Seat(Side);
 
+        // The rig already inherits the road grade. Keep networked yaw and pitch
+        // in world coordinates, and apply only the local glance in the cabin.
+        internal float DriverRigPitch=>AboardWagon&&WagonSeat==0?
+            pitch-DeltaAngle(0,Car.transform.eulerAngles.x):pitch;
+
+        internal bool AlignDriverEye(Transform eye)
+        {
+            if(!AboardWagon||WagonSeat!=0)return false;
+            var glance=Quaternion.Euler(DriverRigPitch,DeltaAngle(Heading,yaw),0);
+            eye.SetPositionAndRotation(game.wagon.DriverEye(body.bob),Car.transform.rotation*glance);
+            return true;
+        }
+
         void WagonPose()
         {
             body.driving=AboardWagon&&WagonSeat==0;

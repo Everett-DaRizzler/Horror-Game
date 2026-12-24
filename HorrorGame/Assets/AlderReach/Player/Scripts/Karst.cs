@@ -26,6 +26,10 @@ namespace Alder
         readonly List<Object> owned=new List<Object>();
         readonly List<Surge> pools=new List<Surge>();
         readonly List<Filament> lamps=new List<Filament>();
+        readonly Dictionary<Transform,Transform> physical=new Dictionary<Transform,Transform>(Zones);
+        readonly float[] guestPositions=new float[AlderGame.PlayerLimit];
+        float nextGuestScan;
+        AlderGame sessionOwner;
         Camera eye;
         int opened;
         bool live;
@@ -37,6 +41,7 @@ namespace Alder
             // A same-process loopback guest shares the host's physical scene.
             // A camera-disabled replica still needs coordinates, not more colliders.
             cave.eye=owner;
+            if(owner)cave.sessionOwner=owner.GetComponent<AlderGame>();
             if(owner&&!owner.enabled){node.gameObject.SetActive(false);return cave;}
             cave.Finish();
             return cave;
@@ -57,6 +62,9 @@ namespace Alder
             {
                 var root=Child(transform,(i+1).ToString("00")+"   /   "+Title(i));
                 art[i]=Child(root,"Relief and working lamps");
+                // A host camera leaving a chamber may disable its artwork. The
+                // corresponding prop colliders must still block guest hunters.
+                physical.Add(art[i],Child(root,"Excavation / collision"));
                 var shell=Hull(root,i);
                 vault[i]=shell;
                 if(Riven(i))BrokenSpan(root,i);
@@ -244,6 +252,20 @@ namespace Alder
             Prepare(0,0,false,ref available);
         }
 
+        int GuestPositions()
+        {
+            int n=0;
+            if(!sessionOwner||!sessionOwner.Session||!sessionOwner.Session.IsServer)return n;
+            foreach(var guest in ReachPlayer.Walkers){
+                if(!guest||guest==sessionOwner.Local||!guest.InWorld(sessionOwner))continue;
+                var local=transform.InverseTransformPoint(guest.transform.position);
+                if(Abs(local.x)>140||local.z< -35||local.z>End+91)continue;
+                guestPositions[n++]=local.z;
+                if(n==guestPositions.Length)break;
+            }
+            return n;
+        }
+
         float lastSectionZ=float.NegativeInfinity;
         bool wasNearby;
         void Observe()
@@ -256,7 +278,11 @@ namespace Alder
             }
             var p=eye?transform.InverseTransformPoint(eye.transform.position):Vector3.zero;
             bool nearby=Abs(p.x)<140;
-            if(!preparing&&nearby==wasNearby&&Abs(p.z-lastSectionZ)<1.8f)return;
+            bool poll=ReachPlayer.Walkers.Count>1&&Time.unscaledTime>=nextGuestScan;
+            if(!preparing&&!poll&&nearby==wasNearby&&Abs(p.z-lastSectionZ)<1.8f)return;
+            if(!sessionOwner&&eye)sessionOwner=eye.GetComponent<AlderGame>();
+            int guests=GuestPositions();
+            nextGuestScan=Time.unscaledTime+.135f;
             preparing=false;
             bool available=true;
             lastSectionZ=p.z;wasNearby=nearby;
@@ -267,7 +293,14 @@ namespace Alder
                 // Leave a generous apron before the longest flashlight throw.
                 // Physics stays on for distant co-op players.
                 bool visible=nearby&&margin<(art[i].gameObject.activeSelf?101:91);
+                // Follow distant guests even when the host stands still. Only
+                // the camera can turn on lights and renderers. Guests warm the
+                // same seeded batches and their physical props independently.
                 if(nearby&&margin<149)preparing|=Prepare(i,p.z,visible,ref available);
+                for(int g=0;g<guests&&progress[i]<5;g++){
+                    float gap=Abs(guestPositions[g]-(i+.5f)*Length)-Length*.5f;
+                    if(gap<109)preparing|=Prepare(i,guestPositions[g],gap<45,ref available);
+                }
                 if(art[i].gameObject.activeSelf!=visible)art[i].gameObject.SetActive(visible);
                 bool ahead=nearby&&margin<153;
                 if(vault[i].enabled!=ahead)vault[i].enabled=ahead;

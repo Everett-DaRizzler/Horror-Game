@@ -18,8 +18,6 @@ namespace Alder
         }
         void DisplayRecord(int id){
             showLog=id;recordUntil=Now+10;
-            // Give the whole group time to read before a fresh ambush.
-            if(Authority)nextStir=Max(nextStir,recordUntil+1.5f);
             Sound((id+1)%4==0?1:3);
         }
         void CancelPage(){
@@ -158,8 +156,8 @@ namespace Alder
                 Quad(0,0,w,.087f*h,Color.black);Quad(0,.913f*h,w,.088f*h,Color.black);
                 Quad(0,0,w,h,new Color(0,0,0,curtain));
                 if(State.phase==1){
-                    float t=Now-State.entry;
-                    float fade=Ease(15.83f,16.6f,t)*(1-Ease(19.1f,19.91f,t));
+                    float remaining=State.Landing-Now;
+                    float fade=Ease(.09f,.90f,remaining)*(1-Ease(3.40f,4.17f,remaining));
                     if(fade>0){
                         Label(0,h*.375f,w,h*.09f,"CHAPTER 1.5",Max(16,RoundToInt(h*.03f)),new Color(.71f,.58f,.38f,fade),true,true);
                         Label(0,h*.447f,w,h*.135f,"THE CREATION",Max(28,RoundToInt(h*.067f)),new Color(.85f,.9f,.87f,fade),true,true);
@@ -191,11 +189,10 @@ namespace Alder
                 Quad(568,352,4,4,Chalk);
                 Label(20,4,850,38,names[cave.Zone(walker.transform.position)]+"     /     "+Next(),17,Chalk,false,true);
                 Label(869,4,268,38,"J   /   Log      M   /   Route",16,Soft,true);
-                if(closeVisible)return false;
                 if(recordUntil>Now&&!Threatened){
                     Quad(177,514,786,136,Ink);
                     Label(195,520,750,122,records[showLog],18,Chalk);
-                }else if(State.solved==0&&Now<State.entry+Prologue+19)
+                }else if(State.solved==0&&Now<State.Landing+19)
                     Label(160,581,820,60,"Follow the amber lamps. Use E at panels and specimen tables.\nRun with Shift and jump from the yellow lips.",19,Chalk,true,true);
                 else if(Threatened)Label(120,553,900,50,warnings[beast],20,Brass,true,true);
                 else if(State.solved==Locks&&(Flood>0||seals<4))
@@ -214,7 +211,7 @@ namespace Alder
             }
             Label(411,108,689,46,Next(),24,Patina,false,true);
             Label(411,189,689,230,State.solved>0?records[archive]:"The well feeds a submerged drainage gallery. Operate all forty regulators in order. It takes an hour for the current beyond the grate to slow. Walk towards the amber beacon. Look up to find the shaft you fell through.",22,Chalk);
-            Label(411,453,692,106,"Run and jump at the yellow paint. A missed jump puts you back near the edge. A death takes you to the last repair.",18,Soft);
+            Label(411,453,692,106,"Run and jump at the yellow paint. A fall returns you to the edge. If caught, you wake at the next unsolved panel or the outfall.",18,Soft);
             Label(34,616,1064,60,"A / D   Turn page      W / S   Change chamber       E or Esc   Close",18,Brass,false,true);
         }
         void DrawInstrument(){

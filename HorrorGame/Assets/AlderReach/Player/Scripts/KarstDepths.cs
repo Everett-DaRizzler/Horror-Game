@@ -181,6 +181,43 @@ namespace Alder
             }
         }
 
+        // The outfall's supports were spliced on site. Riveted splice plates,
+        // a second rolled flange and two side stringers catch the guide light.
+        static void TunnelSupport(Cut m,Vector3 centre,int row)
+        {
+            const int sections=24;
+            const float steel=3.247f;
+            float tilt=.028f*Sin(1.715f*row);
+            Vector3 Point(float angle,float radius)=>centre+radius*(Cos(angle)*X+Sin(angle)*Y)+tilt*radius*Cos(angle)*Z;
+            for(int i=-2;i<sections+2;i++){
+                float a=PI*i/sections,b=PI*(i+1)/sections;
+                float r=steel+.019f*Sin(i*3.12f+row);
+                var material=Sin(i*.477f+row*2.21f)>.53f?Rust:Pitch;
+                m.Beam(material,Point(a,r),Point(b,r),.113f,.136f);
+                m.Beam(i%5==3?Rust:Steel,Point(a,r-.053f),Point(b,r-.053f),.216f,.046f);
+                if((i+2)%5!=0)continue;
+                var tangent=Cos(a)*Y-Sin(a)*X;
+                var radial=Cos(a)*X+Sin(a)*Y;
+                var plate=Point(a,r)-Z*.114f;
+                m.Box(Rust,plate,V(.268f,.482f,.034f),Quaternion.Euler(0,0,a*Rad2Deg));
+                for(int q=-1;q<=1;q+=2){
+                    var bolt=plate+tangent*.145f*q;
+                    m.Pipe(Steel,bolt,bolt-Z*.059f,.039f,6);
+                }
+                // A short anchor disappears into the sprayed concrete.
+                if(i!=13&&row%2==0)m.Pipe(Scour,plate+Z*.119f,plate+Z*.119f+radial*1.54f,.046f,7);
+            }
+            for(int sign=-1;sign<=1;sign+=2){
+                var shoe=centre+V(sign*3.09f,-1.09f,0);
+                m.Box(Rust,shoe,V(.32f,.243f,.34f));
+                m.Box(Pitch,shoe-Y*.146f,V(.471f,.086f,.47f));
+                if(row>=12||row==8)continue;
+                var brace=Point(sign>0?.47f:PI-.47f,3.23f);
+                m.Pipe(row%5==0?Rust:Pitch,brace,brace+Z*2.43f,.054f,8);
+                if(sign==1)m.Pipe(Coal,brace-.144f*Y,brace+Z*2.43f-.144f*Y,.031f,7);
+            }
+        }
+
         System.Collections.IEnumerable Outfall(Cut m,Transform root,float z)
         {
             // Split storm pipe opens onto the maintenance grate. The last
@@ -200,9 +237,15 @@ namespace Alder
             for(int j=0;j<13;j++){
                 var centre=Path(z+149+j*2.36f)+Y*1.21f;
                 if(Abs(centre.z-End)<1.3f)continue;
-                m.Ring(Steel,centre,Z,3.27f,.119f,24);
+                yield return null;
+                TunnelSupport(m,centre,j);
                 if(j%3!=1)continue;
-                m.Box(Guide,centre+3*Y,V(1.37f,.084f,.147f));
+                m.Box(Rust,centre+3.074f*Y,V(1.58f,.152f,.239f));
+                m.Box(Guide,centre+2.989f*Y,V(1.344f,.063f,.152f));
+                for(int q=-4;q<=4;q++){
+                    var guard=centre+V(.157f*q,2.987f,-.081f);
+                    m.Beam(Pitch,guard,guard+Z*.174f,.011f,.091f);
+                }
                 Glow(root,centre+2.83f*Y,new Color(.59f,.76f,.88f),1231,8,j);
             }
             var end=Path(End+12);

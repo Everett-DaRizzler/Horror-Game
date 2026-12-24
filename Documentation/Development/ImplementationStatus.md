@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last updated on December 23, 2026.
+Last updated on December 24, 2026.
 
 ## Current milestone
 
@@ -8,7 +8,7 @@ The Alder Reach environment is available in Unity. See [Alder Reach](AlderReach.
 
 ## The Creation
 
-[Chapter 1.5](Creation.md) adds a route through three homes, an optional well descent with a shared return, and the five-seat mill wagon. Use The Creation followed by [Pale Echoes](PaleEchoes.md) on every computer for protocol 15. This opens the well and the mill office key route immediately. See the [player guide](Player.md) for setup.
+[Chapter 1.5](Creation.md) adds a route through three homes, an optional well descent with a shared return, and the five-seat mill wagon. Use The Creation, [Pale Echoes](PaleEchoes.md), [Fault Line](FaultLine.md) and [Still Water](StillWater.md) in order on every computer for protocol 17. This opens the well and the mill office key route immediately. See the [player guide](Player.md) for setup.
 
 ## Flare respawn
 

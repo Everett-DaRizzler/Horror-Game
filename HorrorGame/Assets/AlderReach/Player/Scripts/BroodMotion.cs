@@ -21,84 +21,129 @@ namespace Alder
             light.transform.SetPositionAndRotation(at,Quaternion.LookRotation(aim-at));
             light.range=length;light.intensity=cd;
         }
-        void FollowBrood(Vector3 feet,Quaternion direction,float age,float advance)
+        readonly Plane[] hunterView=new Plane[6];
+
+        // Keep updating the guest trajectory even if a camera turns away.
+        // A burst that includes both emergence and pursuit still has to go
+        // around the baffle and down from the rail. Never snap on a mode change.
+        static CaveHunt BlendHunter(CaveHunt previous,CaveHunt sample,Vector3 door,int side,float dt)
         {
-            var actor=brood[beast];
-            float step=Vector3.Distance(oldFoot,feet);
-            oldFoot=feet;attackDistance+=step;
-            float speed=Min(7,step/Max(.008f,Time.deltaTime));
-            float breath=Sin(age*3.14f+.71f*beast);
-            float lean=Ease(.59f,1,advance);
-            float call=Ease(.07f,.9f,age)*(1-Ease(1.3f,2.24f,age));
-            // Rafter is carried by its toes and drops into the low-water gait.
-            float hang=beast==2?1-Ease(.88f,1.68f,age):0;
-            float pitch=beast==2?11*Sin(PI*hang):0;
-            float settle=beast==2?-.1f*Exp(-Pow((age-1.71f)/.113f,2)):0;
-            float leanOver=hang*(179+4*Sin(age*3));
-            animal.SetPositionAndRotation(feet+Vector3.up*(hang*(4.06f+.085f*breath)+settle),
-                direction*Quaternion.Euler(pitch,0,leanOver));
-            float sway=beast==0?-13:beast==1?11:-6;
-            float bend=beast==0?.43f+.16f*call:beast==1?.12f:.07f;
-            float turn=Sin(3.49f*age+.61f*beast)*4;
-            actor.variant=beast==2?(hang>.26f?0:2):beast==0?3:0;
-            actor.Pose(age,attackDistance,speed,0,turn,bend,lean);
-            var local=Quaternion.Inverse(animal.rotation)*actor.head.rotation;
-            var attention=Quaternion.Euler(beast==2&&hang<.26f?-8:9,turn,sway*(1-lean));
-            actor.head.rotation=animal.rotation*Quaternion.Slerp(local,attention,.54f);
-            actor.jaw.localRotation=Quaternion.Euler((beast==1?3:1)+2*breath+6*call+lean*21,2*breath,beast-1);
-            if(hang>.26f){
-                float grip=Ease(.28f,.9f,hang);
+            var goal=sample.feet;
+            bool wasInside=Abs(previous.feet.z-door.z)<.19f&&side*(previous.feet.x-door.x)>.18f;
+            bool nowInside=Abs(goal.z-door.z)<.19f&&side*(goal.x-door.x)>.18f;
+            bool toDoor=wasInside&&Abs(goal.z-door.z)>.38f||nowInside&&Abs(previous.feet.z-door.z)>.38f;
+            if(toDoor)goal=door;
+            float k=1-Exp(-14*dt);
+            sample.feet=Vector3.MoveTowards(previous.feet,Vector3.Lerp(previous.feet,goal,k),dt*11);
+            sample.yaw=MoveTowardsAngle(previous.yaw,sample.yaw,dt*310);
+            sample.grip=MoveTowards(previous.grip,sample.grip,dt*1.92f);
+            return sample;
+        }
+        // Network changes are targets for the world body. Even the death
+        // animation uses that same body. No camera-relative character.
+        void ShowHunter(Resident r,float now,float dt,bool host)
+        {
+            if(!r.rig)return;
+            var cradle=r.rig.transform.parent;
+            var point=eye.transform.position;
+            CaveHunt previous=r.drawn;
+            r.drawn=host||!r.sampled?r.state:BlendHunter(previous,r.state,r.door,r.side,dt);
+            r.sampled=true;
+            var h=r.drawn;
+            float distance=(h.feet-point).sqrMagnitude;
+            // Test the expanded viewing frustum, including its wide corners.
+            // Nearby bodies stay posed even if the player turns all the way around.
+            var bounds=new Bounds(h.feet+Vector3.up*1.96f,Vector3.one*(r.posed?17:13));
+            bool render=distance<47*47||GeometryUtility.TestPlanesAABB(hunterView,bounds);
+            if(r.screen){
+                bounds.center=r.home+Vector3.up*3;
+                bool show=distance<52*52||GeometryUtility.TestPlanesAABB(hunterView,bounds);
+                if(show!=r.screen.enabled)r.screen.enabled=show;
+            }
+            if(!render){
+                if(cradle.gameObject.activeSelf)cradle.gameObject.SetActive(false);
+                r.posed=false;
+                return;
+            }
+            bool initial=!r.posed;
+            if(initial){
+                previous=h;
+                cradle.gameObject.SetActive(true);r.posed=true;
+                r.lit=h.mode==Rest?.022f:.58f;r.foldStart=-1;
+                r.reach=0;
+                r.voice=now+.14f;
+            }
+            float step=(previous.feet-h.feet).magnitude;
+            r.travelled+=step;
+            r.speed=Lerp(r.speed,Min(8,step/Max(.004f,dt)),1-Exp(-20*dt));
+            bool engaged=h.mode==Warn||h.mode==Chase;
+            if(h.mode!=Rest&&distance<31*31&&(now>=r.voice||previous.mode!=h.mode)){
+                CallBelow(h.feet+Vector3.up*(h.grip*1.07f),r.kind);
+                r.voice=now+(h.mode==Chase?.59f:engaged?1.21f:2.7f);
+            }
+            if(!initial&&h.mode==Rest&&previous.mode==Rest&&step<.0001f&&h.grip==previous.grip&&
+                h.yaw==previous.yaw&&now<r.nextPose)return;
+            r.nextPose=now+(distance<16*16?.043f:distance<40*40?.105f:.251f);
+            float age=Max(0,now-h.since);
+            float hang=h.grip;
+            var direction=Quaternion.Euler(0,h.yaw,0);
+            float reach=r.reach=MoveTowards(r.reach,h.mode==Chase?1:0,dt*2.8f);
+            float call=h.mode==Warn?Ease(0,.34f,age)*(1-Ease(1.39f,2.35f,age)):0;
+            float breath=Sin(now*3.14f+.71f*r.kind);
+            float tilt=180*hang;
+            var roll=direction*Quaternion.Euler(0,0,tilt);
+            // Rotate about the torso instead of swinging the skull through the
+            // wall. The soles stay on the rail until the release has started.
+            Vector3 shift=roll*Vector3.up;
+            shift.y=0;
+            cradle.SetPositionAndRotation(h.feet+Vector3.up*(4.29f*hang)-shift*1.26f,roll);
+            var actor=r.rig;
+            float tucked=h.mode==Rest?1:h.mode==Listen?1-Ease(.22f,1.78f,age):0;
+            tucked=r.tuck=initial?tucked:MoveTowards(r.tuck,tucked,dt*1.95f);
+            float bend=r.kind==0?.42f+.14f*call+.27f*tucked:r.kind==1?.13f+.51f*tucked:.08f;
+            float turn=Sin(3.49f*now+.61f*r.kind)*(h.mode==Search?37:h.mode==Watch?11:4);
+            float yawRate=DeltaAngle(previous.yaw,h.yaw)/Max(.004f,dt);
+            float sway=r.kind==0?-13:r.kind==1?11:-6;
+            int pose=r.kind==2?(hang>.19f?0:2):r.kind==0?3:0;
+            if(!initial&&r.kind==2&&actor.variant!=pose){
+                r.foldStart=now;
+                r.pelvis=actor.pelvis.localPosition;
+                for(int i=0;i<r.folded.Length;i++)r.folded[i]=r.skeleton[i].localRotation;
+            }
+            actor.variant=pose;
+            actor.Pose(now,r.travelled,r.speed,yawRate,turn,bend,reach);
+            var local=Quaternion.Inverse(roll)*actor.head.rotation;
+            var attention=Quaternion.Euler(r.kind==2&&hang<.19f?-8:9,turn,sway*(1-reach));
+            actor.head.rotation=roll*Quaternion.Slerp(local,attention,.54f);
+            actor.jaw.localRotation=Quaternion.Euler((r.kind==1?3:1)+2*breath+9*call+reach*25,2*breath,r.kind-1);
+            if(hang>.19f){
+                float grip=Ease(.19f,.87f,hang);
                 for(int side=-1;side<=1;side+=2){
                     var limb=side<0?actor.left:actor.right;
-                    limb.arm.rotation=Quaternion.Slerp(limb.arm.rotation,animal.rotation*Quaternion.Euler(6*side,0,side*13),grip);
-                    limb.elbow.rotation=Quaternion.Slerp(limb.elbow.rotation,animal.rotation*Quaternion.Euler(-8,0,side*9),grip);
+                    float swing=side*Sin(actor.FootPhase*PI*2)*Min(1,r.speed);
+                    limb.arm.rotation=Quaternion.Slerp(limb.arm.rotation,roll*Quaternion.Euler(6*side+21*swing,0,side*13),grip);
+                    limb.elbow.rotation=Quaternion.Slerp(limb.elbow.rotation,roll*Quaternion.Euler(-8-15*swing,0,side*9),grip);
                 }
             }
-            // Aim two narrow sources. Their cones end within one body length.
-            Vector3 face=FacePoint(actor);
-            Vector3 centre=Vector3.Lerp(face,actor.chest.position,.44f);
-            float factor=1-.32f*advance;
-            PlaceBroodLamp(organ,centre+direction*new Vector3(.47f,.28f,.92f),centre,383*factor,2.17f);
-            PlaceBroodLamp(rim,centre+direction*new Vector3(-.72f,.28f,-.43f),centre,688*factor,2.1f);
-        }
-        // This contact actor is camera-local presentation. Its movement never
-        // alters the physical pursuit or a different participant's viewpoint.
-        void BroodCloseup(int kind,Vector3 faceCentre,Quaternion facing,float scale,float time,float bite)
-        {
-            if(!portrait||kind<0||kind>=startle.Length||!startle[kind])return;
-            scale=Clamp(scale,.12f,2);bite=Clamp01(bite);
-            var actor=startle[kind];
-            if(impression!=actor){
-                if(impression)impression.gameObject.SetActive(false);
-                impression=actor;actor.gameObject.SetActive(true);
-                portrait.gameObject.SetActive(true);
+            if(r.kind==2&&r.foldStart>=0&&now-r.foldStart<.23f){
+                float fall=Ease(0,.23f,now-r.foldStart);
+                actor.pelvis.localPosition=Vector3.Lerp(r.pelvis,actor.pelvis.localPosition,fall);
+                for(int i=0;i<r.folded.Length;i++){
+                    var joint=r.skeleton[i];
+                    joint.localRotation=Quaternion.Slerp(r.folded[i],joint.localRotation,fall);
+                }
             }
-            var root=actor.transform;
-            float twitch=Sin(time*27+kind);
-            root.localScale=Vector3.one*scale;
-            root.SetPositionAndRotation(faceCentre-facing*new Vector3(0,1.73f,.9f)*scale,facing);
-            actor.Pose(time,0,0,0,twitch*4,.34f,bite*.74f);
-            actor.head.rotation=facing*Quaternion.Euler(-3+6*bite+1.72f*twitch,2*Sin(17*time),
-                (kind==0?-1:1)*(3+2.4f*Sin(time*12)));
-            actor.jaw.localRotation=Quaternion.Euler(3+29*bite+3*twitch,3*twitch,(kind-1)*4*bite);
-            root.position+=faceCentre-FacePoint(actor);
-            // Let cropped fingers graze the frame without crossing the eye line.
-            for(int sign=-1;sign<=1;sign+=2){
-                var arm=sign<0?actor.left:actor.right;
-                arm.arm.rotation=facing*Quaternion.Euler(-51-26*bite,0,sign*19);
-                arm.elbow.rotation=facing*Quaternion.Euler(-116-11*bite,-4*sign,-sign*6);
-            }
-            Vector3 key=faceCentre+facing*new Vector3(.229f,.208f,.424f)*scale;
-            Vector3 edge=faceCentre+facing*new Vector3(-.341f,.076f,-.092f)*scale;
-            float intensity=scale*scale*(1+.34f*Exp(-Pow((time-.125f)/.07f,2)));
-            PlaceBroodLamp(portraitKey,key,faceCentre,80*intensity,.91f*scale);
-            PlaceBroodLamp(portraitEdge,edge,faceCentre,77*intensity,.73f*scale);
-        }
-        void HideBroodCloseup()
-        {
-            if(impression)impression.gameObject.SetActive(false);
-            if(portrait&&portrait.gameObject.activeSelf)portrait.gameObject.SetActive(false);
-            impression=null;
+            float intensity=h.mode==Rest?.022f:h.mode==Listen?.34f:engaged?.87f:.46f;
+            float interval=h.mode==Rest?.084f:dt;
+            r.lit=MoveTowards(r.lit,intensity,interval*1.2f);
+            bool near=distance<39*39;
+            if(r.key.enabled!=near){r.key.enabled=near;r.rim.enabled=near;}
+            if(!near)return;
+            var face=FacePoint(actor);
+            var centre=Vector3.Lerp(face,actor.chest.position,.44f);
+            float factor=r.lit*(1-.41f*reach)*(1-Ease(24*24,39*39,distance));
+            PlaceBroodLamp(r.key,centre+direction*new Vector3(.47f,.28f,.92f),centre,383*factor,2.17f);
+            PlaceBroodLamp(r.rim,centre+direction*new Vector3(-.72f,.28f,-.43f),centre,688*factor,2.1f);
         }
     }
 }

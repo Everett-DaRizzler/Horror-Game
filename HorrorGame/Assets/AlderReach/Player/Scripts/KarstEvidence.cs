@@ -11,7 +11,7 @@ namespace Alder
 
         // A field bench recurs downstream. Each ramshackle experiment shows
         // the next thing the colony learned, from outlines to articulated speech.
-        static void Evidence(Cut m,Transform root,int zone)
+        void Evidence(Cut m,Transform root,int zone)
         {
             var p=SampleBase(zone);
             Stop(root,p+.55f*Y,V(.87f,1.13f,1.54f));

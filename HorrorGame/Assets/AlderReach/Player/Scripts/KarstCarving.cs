@@ -11,7 +11,7 @@ namespace Alder
         internal enum FinishType
         {
             Shale,Flowstone,Scree,Scour,Concrete,Rust,Steel,Copper,Oak,Red,Ochre,
-            Salt,Glass,Mica,Wax,Coal,Amber,Guide,Algae,Warning,Tarn,Bedrock,OchreMud,Slip,Pitch,Calcite,Wash,Count
+            Salt,Glass,Mica,Wax,Coal,Amber,Guide,Algae,Warning,Tarn,Bedrock,OchreMud,Slip,Pitch,Calcite,Wash,Ironstone,Count
         }
         readonly Material[] finishes=new Material[(int)FinishType.Count];
 
@@ -37,9 +37,27 @@ namespace Alder
                     m.SetTexture("_NormalMap",source.GetTexture("_NormalMap"));
                     if(source.HasProperty("_MaskMap"))m.SetTexture("_MaskMap",source.GetTexture("_MaskMap"));
                 }
+                // The three surveys have different reflectances. Convert
+                // the display-space tints to linear for albedo correction,
+                // and retain the loaded valley material if a scan is absent.
+                string family=slot switch{
+                    FinishType.Shale or FinishType.Flowstone=>"Ledge",
+                    FinishType.Bedrock or FinishType.Scour or FinishType.Calcite or FinishType.Mica=>"Face",
+                    FinishType.Scree or FinishType.Ironstone or FinishType.Slip=>"Grit",
+                    _=>null
+                };
+                if(family!=null){
+                    var old=m.GetTexture("_BaseColorMap");
+                    FaultSurface.Bind(m,family);
+                    if(m.GetTexture("_BaseColorMap")!=old){
+                        var scale=family=="Ledge"?new Color(3.34f,4.83f,6.24f):
+                            family=="Face"?new Color(3.06f,3.13f,2.96f):new Color(2.49f,3.78f,5.49f);
+                        tint=(tint.linear*scale).gamma;
+                    }
+                }
                 m.SetColor("_BaseColor",tint);
                 m.SetFloat("_NormalScale",relief);
-                m.SetFloat("_AORemapMin",.18f);m.SetFloat("_AORemapMax",1f);
+                m.SetFloat("_AORemapMin",family!=null?.13f:.18f);m.SetFloat("_AORemapMax",1f);
                 m.SetFloat("_Smoothness",.5f*(low+high));
                 m.SetFloat("_SmoothnessRemapMin",low);m.SetFloat("_SmoothnessRemapMax",high);
                 m.SetFloat("_Metallic",metal);m.SetFloat("_MetallicRemapMin",metal);
@@ -49,21 +67,22 @@ namespace Alder
             }
             // The shell is dark, iron-rich stone. Only fresh fracture planes
             // expose the lighter calcite underneath the black manganese film.
-            Stone(FinishType.Shale,"rock",new Color(.319f,.364f,.4f),.27f,.722f,relief:.79f);
-            Stone(FinishType.Flowstone,"rock",new Color(.423f,.462f,.448f),.31f,.821f,relief:.93f);
-            Stone(FinishType.Bedrock,"rock",new Color(.241f,.29f,.306f),.21f,.73f,relief:.91f);
-            Stone(FinishType.Calcite,"rock",new Color(.65f,.69f,.72f),.59f,.94f,relief:.84f);
-            Stone(FinishType.Scree,"gravel",new Color(.584f,.548f,.494f),.32f,.816f,relief:1.18f);
-            Stone(FinishType.Scour,"rock",new Color(.124f,.153f,.188f),.48f,.96f);
+            Stone(FinishType.Shale,"rock",new Color(.342f,.417f,.501f),.251f,.716f,relief:1.07f);
+            Stone(FinishType.Flowstone,"rock",new Color(.428f,.498f,.546f),.36f,.793f,relief:1.17f);
+            Stone(FinishType.Bedrock,"rock",new Color(.308f,.367f,.428f),.25f,.706f,relief:1.157f);
+            Stone(FinishType.Calcite,"rock",new Color(.617f,.684f,.717f),.48f,.847f,relief:.79f);
+            Stone(FinishType.Scree,"gravel",new Color(.502f,.511f,.49f),.32f,.816f,relief:1.18f);
+            Stone(FinishType.Scour,"rock",new Color(.171f,.227f,.258f),.39f,.801f,relief:1.16f);
+            Stone(FinishType.Ironstone,"rock",new Color(.423f,.318f,.233f),.23f,.673f,relief:1.09f);
             Stone(FinishType.OchreMud,"dirt",new Color(.311f,.273f,.224f),.31f,.84f,relief:1.15f);
-            Stone(FinishType.Slip,"gravel",new Color(.218f,.245f,.26f),.74f,.91f,relief:.42f);
+            Stone(FinishType.Slip,"gravel",new Color(.316f,.35f,.38f),.74f,.91f,relief:.42f);
             Stone(FinishType.Concrete,"rock",new Color(.476f,.446f,.389f),.36f,.71f,relief:.34f);
             Stone(FinishType.Rust,"rock",new Color(.365f,.186f,.119f),.29f,.74f,.28f,relief:.36f);
             Stone(FinishType.Steel,"metal",new Color(.244f,.253f,.256f),.38f,.69f,.62f);
             Stone(FinishType.Pitch,"rock",new Color(.145f,.151f,.18f),.38f,.79f,.4f,relief:.21f);
             Stone(FinishType.Wash,"rock",new Color(.27f,.2f,.095f),.51f,.73f,relief:.53f);
             Stone(FinishType.Copper,"metal",new Color(.54f,.36f,.211f),.36f,.74f,.67f);
-            Stone(FinishType.Oak,"wood",new Color(.34f,.28f,.21f),.51f,.89f,relief:1.08f);
+            Stone(FinishType.Oak,"wood",new Color(.298f,.238f,.165f),.41f,.804f,relief:1.77f);
             Stone(FinishType.Red,"rock",new Color(.49f,.1f,.054f),.37f,.72f,.22f,relief:.24f);
             Stone(FinishType.Ochre,"rock",new Color(.95f,.69f,.161f),.43f,.68f,.12f,new Color(.14f,.066f,.006f),.27f);
             Stone(FinishType.Salt,"concrete",new Color(.55f,.51f,.42f),.36f,.64f);
@@ -122,7 +141,16 @@ namespace Alder
                 void Slab(Vector3 n,Vector3 a,Vector3 b)
                 {
                     var f=p+n;
-                    Face(k,f-a-b,f+a-b,f+a+b,f-a+b);
+                    if(k==FinishType.Oak){
+                        // Grain along each cut timber. Rotate the corner order
+                        // without mirroring its tangent frame or changing winding.
+                        if(a.sqrMagnitude<b.sqrMagnitude)(a,b)=(b,-a);
+                        float u=Repeat(f.z*.391f+f.y*.778f,1f);
+                        float v=Repeat(f.x*.236f-f.y*.307f+f.z*.267f,1f);
+                        float end=u+a.magnitude*.86f,edge=v+b.magnitude*2.13f;
+                        int t=Add(f-a-b,u,v);Add(f+a-b,end,v);Add(f+a+b,end,edge);Add(f-a+b,u,edge);
+                        Quad(k,t,t+1,t+2,t+3);
+                    }else Face(k,f-a-b,f+a-b,f+a+b,f-a+b);
                 }
                 Slab(x,y,z);Slab(-x,z,y);Slab(y,z,x);Slab(-y,x,z);Slab(z,x,y);Slab(-z,y,x);
             }
@@ -300,8 +328,9 @@ namespace Alder
             if(!dynamic&&!solid)geo.UploadMeshData(true);
             return rd;
         }
-        static void Stop(Transform root,Vector3 centre,Vector3 span)
+        void Stop(Transform root,Vector3 centre,Vector3 span)
         {
+            if(physical.TryGetValue(root,out var persistent))root=persistent;
             var box=root.gameObject.AddComponent<BoxCollider>();box.center=centre;box.size=span;
         }
     }

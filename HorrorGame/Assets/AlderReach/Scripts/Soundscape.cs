@@ -5,7 +5,7 @@ using static UnityEngine.Mathf;
 
 namespace Alder
 {
-    /// <summary>Listener-relative storm with world-space water and impact sources.
+    /// <summary>Listener-relative storm with world-space current and no splash voices.
     /// The observer is the existing gameplay/survey camera. No additional listener.</summary>
     [DisallowMultipleComponent]
     public sealed class Soundscape : MonoBehaviour
@@ -18,17 +18,20 @@ namespace Alder
             [Tooltip("Local channel cross sections, upstream to downstream. X, water height, left Z, right Z.")]
             public Vector4[] banks;
             public float reach, depth, tune = 1;
-            [NonSerialized] internal Layer body, crests;
-            [NonSerialized] internal Vector3 nearPoint, jetPoint;
-            [NonSerialized] internal float nearGain, jetGain;
+            [NonSerialized] internal Layer body;
+            [NonSerialized] internal Vector3 nearPoint;
+            [NonSerialized] internal float nearGain;
         }
 
         public AlderWeather weather;
         public Camera observer;
         public AlderGame game;
         public AudioMixerGroup environment;
-        public AudioClip rainfall, boughs, roof, breakers;
-        public AudioClip[] drops, wading;
+        public AudioClip rainfall, boughs, roof;
+        // Old scenes and the storm builder retain their clip references.
+        // Water contacts, spray bursts and isolated drip impacts are visual only.
+        [HideInInspector] public AudioClip breakers;
+        [HideInInspector] public AudioClip[] drops, wading;
         public Course[] courses;
 
         [Header("Mix at full storm")]
@@ -36,9 +39,9 @@ namespace Alder
         [Range(0,1)] public float windLevel = .102f;
         [Range(0,1)] public float roofLevel = .148f;
         [Range(0,1)] public float flowLevel = .279f;
-        [Range(0,1)] public float foamLevel = .148f;
-        [Range(0,1)] public float dripLevel = .235f;
-        [Range(0,1)] public float wadeLevel = .555f;
+        [HideInInspector] public float foamLevel = .148f;
+        [HideInInspector] public float dripLevel = .235f;
+        [HideInInspector] public float wadeLevel = .555f;
         [Range(0,1)] public float cabinLevel = .258f;
         [Range(0,1)] public float sashLevel = .214f;
         public LayerMask solidLayers = Physics.DefaultRaycastLayers;
@@ -244,11 +247,7 @@ namespace Alder
 
         Layer rain, wind, patter;
         PanelRain panels;
-        readonly AudioSource[] foot = new AudioSource[AlderGame.PlayerLimit];
-        readonly AudioSource[] leak = new AudioSource[2];
-        int nextFoot, nextLeak, lastWade = -1, lastDrip = -1;
-        float probeTimer, targetCover, targetRoom, ceiling, dropTimer, duck = 1;
-        bool doubled;
+        float probeTimer, targetCover, targetRoom, duck = 1;
         // Hot reload drops the managed Layer objects, so rebuild their voices too.
         [NonSerialized] bool prepared;
         Transform voices;
@@ -259,7 +258,6 @@ namespace Alder
             noise ^= noise << 13; noise ^= noise >> 17; noise ^= noise << 5;
             return (noise >> 8) * (1f / 16777216f);
         }
-        float Between(float a,float b) => Lerp(a,b,Dice());
 
         AudioSource Make(string label, float spatial, float spread, int priority, bool worldLoop = false)
         {
@@ -297,8 +295,6 @@ namespace Alder
                 rain = new Layer(Make("Rain  /  needles and wet pavement",0,0,153), rainfall,.18f,1f);
                 wind = new Layer(Make("Gusts  /  upper boughs",0,0,175), boughs,.66f,1f);
                 patter = new Layer(Make("Cover  /  roof skin",0,0,161), roof,.49f,1f);
-                for (int i = 0; i < foot.Length; i++) foot[i] = Make("Contact  /  shoes " + (i+1),.91f,40,115);
-                for (int i = 0; i < leak.Length; i++) leak[i] = Make("Cover  /  drip " + (i+1),.8f,35,180);
                 panels = new PanelRain(this);
                 if (courses == null) courses = Array.Empty<Course>();
                 foreach (var c in courses)
@@ -306,13 +302,10 @@ namespace Alder
                     if (!c.flow) continue;
                     string label = c.flow.name;
                     c.body = new Layer(Make(label + "  /  current",.85f,120,157,true),c.rush,Dice(),1);
-                    c.crests = new Layer(Make(label + "  /  broken water",.97f,61,168,true),breakers,Dice(),c.tune);
                 }
                 prepared = true;
             }
-            foreach (var c in courses) if (c.flow) c.flow.FootSplash += FootSplash;
             probeTimer = 0;
-            dropTimer = Between(2.1f,5.6f);
             previousEye = Vector3.one * 1e5f;
         }
 
@@ -323,54 +316,8 @@ namespace Alder
             panels.Stop();
             foreach (var c in courses)
             {
-                if (c.flow) c.flow.FootSplash -= FootSplash;
                 c.body?.Stop();
-                c.crests?.Stop();
             }
-            foreach (var s in foot) if (s) s.Stop();
-            foreach (var s in leak) if (s) s.Stop();
-        }
-
-        AudioClip Pick(AudioClip[] clips, ref int last)
-        {
-            int n = clips.Length;
-            int index = FloorToInt(Dice() * (last >= 0 && n > 1 ? n-1 : n));
-            if (index >= last && last >= 0 && n > 1) index++;
-            last = Min(index,n-1);
-            return clips[last];
-        }
-
-        void FootSplash(Vector3 point, float strength)
-        {
-            if (!observer || wading == null || wading.Length == 0) return;
-            float d = Vector3.Distance(point,observer.transform.position);
-            if (d > 23f) return;
-            var source = foot[nextFoot++ % foot.Length];
-            source.transform.position = point + Vector3.up * .11f;
-            source.spatialBlend = Lerp(.25f,1,InverseLerp(1.6f,3.4f,d));
-            source.volume = Clamp01(wadeLevel * Lerp(.53f,1.28f,InverseLerp(.45f,1.5f,strength)) *
-                (1-SmoothStep(0,1,InverseLerp(15,23,d))) * duck);
-            source.pitch = Between(.972f,1.054f) * Lerp(1.08f,.91f,InverseLerp(.45f,1.5f,strength));
-            source.clip = Pick(wading,ref lastWade);
-            source.Play();
-            SplashCount++;
-        }
-
-        void Drips(Vector3 eye, float wet, float dt)
-        {
-            if (wet * Shelter < .39f || drops == null || drops.Length == 0) return;
-            dropTimer -= dt * wet;
-            if (dropTimer > 0) return;
-            float a = Dice()*2*PI, radius = Between(.78f,2.5f);
-            var s = leak[nextLeak++ % leak.Length];
-            s.transform.position = eye + new Vector3(Cos(a)*radius,Clamp(ceiling-.13f,.44f,3.6f),Sin(a)*radius);
-            s.volume = dripLevel * Shelter * Between(.65f,1.17f) * duck;
-            s.pitch = Between(.88f,1.14f);
-            s.clip = Pick(drops,ref lastDrip);
-            s.Play();
-            DripCount++;
-            doubled = !doubled && Dice() < .19f;
-            dropTimer = doubled ? Between(.39f,.79f) : Between(3.9f,10.9f);
         }
 
         // A solid ceiling can shelter an open bus stop or bridge. Horizontal enclosure
@@ -397,7 +344,7 @@ namespace Alder
 
         void ProbeCover(Vector3 eye)
         {
-            bool above = Ceiling(eye,out ceiling);
+            bool above = Ceiling(eye,out _);
             int roofs = 0, walls = 0;
             foreach (var axis in Cardinal)
                 if (Ceiling(eye + axis*.91f,out _)) roofs++;
@@ -416,12 +363,10 @@ namespace Alder
         }
 
 
-        // Smoothly position one broad emitter on the nearest strip of the actual
-        // water mesh and another among nearby spray lips. A bend or a long bridge
-        // never has an audible jump between fixed loudspeakers.
+        // Follow the nearest strip of the current without the spray layer.
         void ProbeWater(Course c, Vector3 eye)
         {
-            c.nearGain = c.jetGain = 0;
+            c.nearGain = 0;
             if (!c.flow || !c.flow.isActiveAndEnabled || c.banks == null || c.banks.Length == 0) return;
             var t = c.flow.transform;
             Vector3 p = t.InverseTransformPoint(eye);
@@ -450,39 +395,6 @@ namespace Alder
             Vector3 near = sum/scale;
             c.nearPoint = t.TransformPoint(near);
             c.nearGain = Attenuation(Sqrt(closest),c.depth,c.reach);
-            float edgeReach = Min(34f,c.reach*.70f);
-            if (closest >= edgeReach*edgeReach) return;
-            var jets = c.flow.spindrift;
-            lo=0;hi=jets == null ? 0 : jets.Length;
-            while (lo<hi)
-            {
-                int mid=(lo+hi)/2;
-                if (jets[mid].x < p.x-edgeReach) lo=mid+1; else hi=mid;
-            }
-            float nearestJet = edgeReach*edgeReach;
-            scale=0;sum=default;
-            if (jets != null)
-            {
-                for (int i=lo;i<jets.Length;i++)
-                {
-                    var jet = jets[i];
-                    if (jet.x > p.x+edgeReach) break;
-                    Vector3 v = new Vector3(jet.x,jet.y,jet.z);
-                    float d2=(p-v).sqrMagnitude;
-                    if (d2>=edgeReach*edgeReach) continue;
-                    nearestJet = Min(nearestJet,d2);
-                    float k = jet.w / (6f+d2);
-                    k *= k;
-                    sum += v*k;
-                    scale += k;
-                }
-            }
-            float loud = Attenuation(Sqrt(nearestJet),7.5f,edgeReach);
-            float fringe = Attenuation(Sqrt(closest),8,edgeReach);
-            Vector3 fallback = near + Vector3.right * 2.5f;
-            Vector3 edge = scale > 0 ? Vector3.Lerp(fallback,sum/scale,Clamp01(loud*3.4f)) : fallback;
-            c.jetPoint = t.TransformPoint(edge);
-            c.jetGain = .24f*fringe + .76f*loud;
         }
 
         void LateUpdate()
@@ -536,12 +448,10 @@ namespace Alder
                 if (c.body==null) continue;
                 float gain = (1-.61f*Enclosure)*duck;
                 live += c.body.Mix(c.nearGain*flowLevel*gain,1-.92f*Enclosure,follow,c.nearPoint);
-                live += c.crests.Mix(c.jetGain*foamLevel*gain,1-Enclosure,follow,c.jetPoint);
                 RiverGain=Max(RiverGain,c.body.source.volume);
             }
             ActiveLoops=live;
             panels.Tick(wet,dt);
-            if (!me || !me.Seated) Drips(eye,wet,dt);
         }
     }
 }

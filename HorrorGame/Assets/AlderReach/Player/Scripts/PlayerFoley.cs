@@ -19,12 +19,11 @@ namespace Alder
         [Range(0, 1)] public float bootLevel = .76f;
         [Range(0, 1)] public float breathLevel = .63f;
         [Range(0, 1)] public float gearLevel = .62f;
-        [Tooltip("Thin water on the tread. Independent of the existing river splash.")]
-        [Range(0, 1)] public float treadLevel = .445f;
+        // Preserve existing prefab values without exposing a retired mix control.
+        [HideInInspector] public float treadLevel = .445f;
         public LayerMask solids = Physics.DefaultRaycastLayers;
 
-        // Sampled on contact, before any sound culling. A visible print and a
-        // wet heel transient therefore use the same amount on each walker.
+        // Wet footprints still sample the sole even when the surface is silent.
         public float SoleWater { get; private set; }
         public bool CoveredStep { get; private set; }
         // The second swell in all twelve takes is the exhale. Sample the actual
@@ -144,7 +143,6 @@ namespace Alder
         {
             bank.Clear();
             AddClips(clips);
-            AddClips(Resources.LoadAll<AudioClip>("DownpourAudio/Boot"));
         }
 
         void AddClips(AudioClip[] samples)
@@ -156,6 +154,7 @@ namespace Alder
                 string key = clip.name;
                 int i = key.LastIndexOf('_');
                 if (i > 0) key = key.Substring(0, i);
+                if (IsWaterCue(key)) continue;
                 if (!bank.TryGetValue(key, out var takes)) bank[key] = takes = new List<AudioClip>();
                 takes.Add(clip);
             }
@@ -246,8 +245,14 @@ namespace Alder
             return clip;
         }
 
+        static bool IsWaterCue(string key) =>
+            string.Equals(key,"water",StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(key,"silt",StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(key,"tread",StringComparison.OrdinalIgnoreCase);
+
         void Play(int slot, string key, float level, float pitch)
         {
+            if (IsWaterCue(key)) return; // Also bypass the hard-surface fallback.
             var clip = Pick(key);
             if (!clip && slot < Lung) clip = Pick("hard");
             if (!clip) return;
@@ -323,43 +328,13 @@ namespace Alder
             if (SoleWater < .1f) SoleWater = 0;
         }
 
-        void WetTread(int foot, string bottom, float pace)
-        {
-            if (!weather || bottom == "water" || SoleWater <= 0 || treadLevel <= 0 ||
-                bootLevel <= 0 || (weather.inquiry && weather.inquiry.IsFinale)) return;
-            float near = localMix ? 1 : 1 - Mathf.InverseLerp(12, 72, (weather.transform.position - transform.position).sqrMagnitude);
-            if (near <= .01f) return;
-            bool silt = bottom == "earth" || bottom == "gravel";
-            var take = Pick(silt ? "Silt" : "Tread");
-            if (!take) return;
-            // Short wet layer on the existing source. The same local mix,
-            // occlusion, pan, distance, original level and pitch all apply.
-            float amount = SoleWater * treadLevel * near * (silt ? .89f : 1f);
-            sources[foot].PlayOneShot(take, amount * Mathf.Lerp(.61f, 1.12f, pace) * Range(.77f, 1.18f));
-            TreadCount++;
-        }
-
-        // Behind a shallow splash the boot can still strike rock or timber.
-        // Share its source so both layers follow the same spatial mix and occlusion.
+        // Preserve the solid strike under a shallow film of water.
         void FootContact(int foot, float pace, float depth)
         {
             float gain = bootLevel * Mathf.Lerp(.34f, 1f, pace) * Range(.89f, 1f);
             float pitch = Range(.964f, 1.036f) + pace * .036f;
             float bed = 1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.04f, .195f, depth));
-            float wash = .57f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.04f, .14f, depth)) *
-                (1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.22f, .6f, depth)));
-            string bottom = bed > 0f ? Probe(foot) : "water";
-            if (bottom == "water" || wash <= 0f)
-            {
-                Play(foot, bottom, gain * Mathf.Max(bed, wash), pitch);
-                if (depth <= .04f) WetTread(foot, bottom, pace);
-                return;
-            }
-            bool submerged = wash > bed;
-            float louder = Mathf.Max(bed, wash);
-            Play(foot, submerged ? "water" : bottom, gain * louder, pitch);
-            var layer = Pick(submerged ? bottom : "water");
-            if (layer) sources[foot].PlayOneShot(layer, Mathf.Min(bed, wash) / louder);
+            if (bed > 0f) Play(foot, Probe(foot), gain * bed, pitch);
         }
 
         /// <summary>Exertion ranges from 0 rested to 1 exhausted. Speed is in m/s, depth in metres.</summary>
@@ -420,7 +395,6 @@ namespace Alder
                     if (wearer && wearer.WaterDepth <= .04f)
                     {
                         TrackWater(wearer.WaterDepth);
-                        WetTread(Left, bottom, 1);
                     }
                 }
                 footBlock = .13f;

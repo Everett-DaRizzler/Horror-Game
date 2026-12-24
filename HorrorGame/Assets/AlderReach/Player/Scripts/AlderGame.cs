@@ -162,8 +162,9 @@ namespace Alder
         {
             if(Surveying||Local!=actor||CreationCamera)return;
             var t=actor.transform;
-            transform.SetPositionAndRotation(t.TransformPoint(0,1.692f+actor.body.bob,.124f),
-                Quaternion.Euler(actor.Pitch,actor.Yaw,0));
+            if(!actor.AlignDriverEye(transform))
+                transform.SetPositionAndRotation(t.TransformPoint(0,1.692f+actor.body.bob,.124f),
+                    Quaternion.Euler(actor.Pitch,actor.Yaw,0));
             if(actor.Incapacitated){
                 float drop=actor.Collapse;
                 transform.position-=Vector3.up*(actor.Seated?.12f:.88f)*drop;
@@ -228,7 +229,7 @@ namespace Alder
             session=go.AddComponent<NetworkManager>();
             session.NetworkConfig=new NetworkConfig{
                 PlayerPrefab=player.gameObject,NetworkTransport=transport,TickRate=30,
-                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=15};
+                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=17};
             try{configure(transport);}
             catch(Exception)
             {
@@ -484,7 +485,7 @@ namespace Alder
                 float a=Local.Blackout;
                 Fill(new Rect(0,0,w,h),new Color(.005f,.007f,.009f,a));
                 if(a>.98f){
-                    var msg=InCreation?"THE CREATION    /    Back at the last relay":"R O U T E   6     /     "+(Local.Deaths==1?"Back at the shelter":"Back at the shelter  ·  "+Local.Deaths);
+                    var msg=InCreation?passage.ReturnLabel:"R O U T E   6     /     "+(Local.Deaths==1?"Back at the shelter":"Back at the shelter  ·  "+Local.Deaths);
                     float size=caption.CalcSize(new GUIContent(msg)).x;
                     GUI.Label(new Rect((w-size)*.5f,h*.65f,size+3,26),msg,caption);
                 }

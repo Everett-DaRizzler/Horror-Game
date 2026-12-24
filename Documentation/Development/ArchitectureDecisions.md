@@ -37,6 +37,18 @@ This file records approved technical decisions. Do not treat proposals as approv
 
 The owner requested a shared well chapter, a three-house investigation and a locked five-seat vehicle. The implementation keeps the surface scene loaded, builds the caverns away from the valley and removes them on return. The host owns chapter transitions, validated puzzle progress and the vehicle simulation. The wire format originally moved to protocol 14. [The Creation](Creation.md) covers controls, tradeoffs and tests.
 
+## December 24, 2026 • Still Water
+
+When the host accepts a jump it snapshots the connected party size, including the host. Protocol 17 carries that count in the same state as the entry time. The cast and the timing of the title, loading, arrival and flood clock use the same value. Joining or leaving later does not restart the jump order. The cave's flood timer starts at the scheduled landing.
+
+Water contacts remain visual. The player, river and cave no longer play splash clips. The outdoor mixer is tied to its observer, so it pauses during the underground portion even if mounted on a separate weather object.
+
+## December 23, 2026 • Fault Line
+
+A resident in each hide has a stable index for the whole descent. The host moves the hunters in world space and replicates their poses and targets on the host walker. The local camera can cull a distant rig independently of pursuit. Protocol 16 requires matching scripts. The shared repair count determines where a player wakes up. There is no separate checkpoint counter to get out of sync.
+
+The wagon body determines the driver’s forward view. A look offset decays during forward travel after the mouse rests. Holding a glance, looking as a passenger, parking and reversing retain independent look controls. Two headlamps replace the driver's beam while seated. The flashlight switch setting belongs to the walker.
+
 ## December 23, 2026 • Pale Echoes
 
 The host records the independent wagon key in the investigation and validates its pickup against the mill hook. The well has no prerequisite. A trip subtracts its duration from surface encounter escalation on return. Protocol 15 synchronizes the seven possible surprise encounters using the witness, time, species and a spent-location mask. A late join receives the current state. See [Pale Echoes](PaleEchoes.md).

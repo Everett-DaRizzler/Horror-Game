@@ -10,6 +10,8 @@ namespace Alder
         readonly RaycastHit[] groundHits=new RaycastHit[32];
         readonly Collider[] shellHits=new Collider[48];
         RiverFlow[] streams;
+        float course;
+        Quaternion fitted;
         const int Solid=Physics.DefaultRaycastLayers;
 
         // Try both ordinary doors first. In a narrow lane a crew can also
@@ -118,7 +120,9 @@ namespace Alder
             float speed=pose.speed;
             float lockAngle=Lerp(34,7,InverseLerp(3,14,Abs(speed)));
             float angle=turn*lockAngle;
-            pose.steer=MoveTowards(pose.steer,angle,(turn==0?99:73)*dt);
+            // Release the front wheels briskly. A held turn still winds on
+            // progressively, and the rear axle never aims toward the camera.
+            pose.steer=MoveTowards(pose.steer,angle,(turn==0?320:73)*dt);
             if(holding) speed=MoveTowards(speed,0,10f*dt);
             else if(throttle==0)speed=MoveTowards(speed,0,dt*(1.72f+.044f*Abs(speed)));
             else{
@@ -131,13 +135,21 @@ namespace Alder
 
             float travel=speed*dt;
             float delta=travel*Tan(pose.steer*Deg2Rad)/(2*HalfAxle)*Rad2Deg;
-            float yaw=pose.rotation.eulerAngles.y;
-            Vector3 rear=pose.position-Quaternion.Euler(0,yaw,0)*Vector3.forward*HalfAxle;
-            Vector3 forward=Quaternion.Euler(0,yaw+delta*.5f,0)*Vector3.forward;
-            Vector3 center=rear+travel*forward+Quaternion.Euler(0,yaw+delta,0)*Vector3.forward*HalfAxle;
-            if(!Contact(center,yaw+delta,out var position,out var orientation)||!Clear(position,orientation)){
+            // Retain the exact bearing through repeated suspension fits. Reading
+            // Euler yaw back from each banked frame slowly walks the bearing.
+            if(!fitted.Equals(pose.rotation))course=pose.rotation.eulerAngles.y;
+            float next=delta==0?course:DeltaAngle(0,course+delta);
+            Vector3 tangent=Quaternion.Euler(0,course+delta*.5f,0)*Vector3.forward;
+            Vector3 center=pose.position+travel*tangent;
+            if(delta!=0){
+                var departure=Quaternion.Euler(0,course,0)*Vector3.forward;
+                var arrival=Quaternion.Euler(0,next,0)*Vector3.forward;
+                center+=(arrival-departure)*HalfAxle;
+            }
+            if(!Contact(center,next,out var position,out var orientation)||!Clear(position,orientation)){
                 pose.speed=0;pose.braking=true;return;
             }
+            course=next;fitted=orientation;
             pose.position=position;pose.rotation=orientation;
         }
     }

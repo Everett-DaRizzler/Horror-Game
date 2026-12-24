@@ -13,7 +13,10 @@ namespace Alder
         internal const int FirstSeat=1024;
         // Reserved operation on the existing seat request. Never a ride code.
         internal const int ClaimWheel=5;
-        internal static readonly Vector3 Bay=new Vector3(-46.56f,1.035f,406.57f);
+        internal static readonly Vector3 Bay=new Vector3(-46.5637f,1.035f,406.5698f);
+        // Tangent between the two adjacent stations of the graded logging spur.
+        // The road is slightly west of world +Z as it leaves the mill.
+        const float BayYaw=-1.865f;
         static readonly Vector3[] places={
             new Vector3(-.403f,-.477f,-.012f),new Vector3(.403f,-.477f,-.012f),
             new Vector3(-.477f,-.438f,-.908f),new Vector3(0,-.438f,-.908f),new Vector3(.477f,-.438f,-.908f)
@@ -21,6 +24,8 @@ namespace Alder
         static readonly string[] seatName={"Drive","Front passenger","Rear left","Rear centre","Rear right"};
         internal static int Door(int seat)=>seat==0||seat==2?-1:1;
         internal Vector3 Seat(int seat)=>car.transform.TransformPoint(places[seat]);
+        internal Vector3 DriverEye(float bob)=>car.transform.TransformPoint(
+            new Vector3(WheelHub.x,places[0].y+1.692f+bob,places[0].z+.124f));
         internal AccessPoint car;
         AlderGame game;
         int round=-1;
@@ -28,7 +33,7 @@ namespace Alder
         Frame pose;
         int throttle,turn;
         bool brake,park;
-        float expires,sendDue,shareDue,blockedUntil;
+        float expires,sendDue,shareDue,blockedUntil,lookHold;
         int sentControl=-1;
         bool authoritative=>!game.Session||game.Session.IsServer;
         internal bool HasKey=>game.inquiry&&game.inquiry.Progress.WagonKey;
@@ -45,10 +50,11 @@ namespace Alder
         void ResetBay()
         {
             pilot=null;round=game.inquiry.Round;
-            pose=new Frame{valid=true,position=Bay,rotation=Quaternion.identity};
-            if(Contact(Bay,0,out var origin,out var attitude)){
+            pose=new Frame{valid=true,position=Bay,rotation=Quaternion.Euler(0,BayYaw,0)};
+            if(Contact(Bay,BayYaw,out var origin,out var attitude)){
                 pose.position=origin;pose.rotation=attitude;
             }
+            course=BayYaw;fitted=pose.rotation;
             car.transform.SetPositionAndRotation(pose.position,pose.rotation);
             car.locked=!HasKey;
             Halt();shareDue=sendDue=blockedUntil=0;sentControl=-1;
@@ -57,6 +63,7 @@ namespace Alder
         internal void Halt()
         {
             expires=0;turn=throttle=0;brake=true;park=false;
+            lookHold=0;
             pose.speed=pose.steer=0;pose.running=pose.braking=false;
         }
 
@@ -166,6 +173,23 @@ namespace Alder
             sentControl=tag;sendDue=Time.unscaledTime+.066f;
         }
 
+        // A glance changes the driver's head, never steering. Hold the glance
+        // through a stop or a reverse manoeuvre. Only settle once rolling ahead.
+        void SettleSight(ReachPlayer actor,float dt,bool looking)
+        {
+            if(!actor||!actor.Local||actor.Car!=car||actor.WagonSeat!=0||actor.Incapacitated)return;
+            if(looking){lookHold=.85f;return;}
+            if(pose.speed<=.5f||dt<=0)return;
+            if(lookHold>0){lookHold=Max(0,lookHold-dt);return;}
+            float heading=actor.Heading;
+            float side=DeltaAngle(heading,actor.Yaw),tilt=actor.DriverRigPitch;
+            if(side==0&&tilt==0)return;
+            float amount=1-Exp(-5.6f*dt);
+            float Ease(float angle,float rate)=>Abs(angle)<.05f?0:
+                MoveTowards(angle,0,Min(Abs(angle)*amount,rate*dt));
+            actor.SetAim(heading+Ease(side,106),DeltaAngle(0,car.transform.eulerAngles.x)+Ease(tilt,73));
+        }
+
         void Update()
         {
             if(!game){Destroy(gameObject);return;}
@@ -213,6 +237,10 @@ namespace Alder
                 var next=car.transform.eulerAngles;
                 if(game.Local&&game.Local.Car==car)
                     game.Local.FollowWagon(DeltaAngle(angles.y,next.y),DeltaAngle(angles.x,next.x));
+            }
+            if(driver&&driver.Local&&!game.PausedForReading&&!game.Surveying){
+                var mouse=Mouse.current;
+                SettleSight(driver,dt,game.enabled&&mouse!=null&&mouse.delta.ReadValue().sqrMagnitude>0);
             }
             Present(dt,Vector3.Dot(pose.position-old,car.transform.forward),was);
         }

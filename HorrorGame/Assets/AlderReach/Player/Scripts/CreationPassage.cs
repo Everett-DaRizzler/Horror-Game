@@ -53,20 +53,19 @@ namespace Alder
     internal struct PassageState:INetworkSerializable,IEquatable<PassageState>
     {
         // 0 surface, 1 memory, 2 below, 3 culvert, 4 return
-        public byte phase,solved;
+        public byte phase,solved,diveCount;
+        // This is the roster at the instant the host accepts the jump.
+        // A later connection must not add a body or restart the sequence.
+        internal int CastSize=>Clamp((int)diveCount,1,AlderGame.PlayerLimit);
+        internal const float JumpSpacing=2.48f;
+        internal float DescentTime=>10.08f+(CastSize-1)*JumpSpacing;
+        internal float Landing=>entry+DescentTime;
         public float entry,exit;
-        public ushort startled;
-        public byte echoSpecies;
-        public ulong witness;
-        public float echoTime;
         public void NetworkSerialize<T>(BufferSerializer<T> s) where T:IReaderWriter{
-            s.SerializeValue(ref phase);s.SerializeValue(ref solved);
+            s.SerializeValue(ref phase);s.SerializeValue(ref solved);s.SerializeValue(ref diveCount);
             s.SerializeValue(ref entry);s.SerializeValue(ref exit);
-            s.SerializeValue(ref startled);s.SerializeValue(ref echoSpecies);
-            s.SerializeValue(ref witness);s.SerializeValue(ref echoTime);
         }
-        public bool Equals(PassageState b)=>phase==b.phase&&solved==b.solved&&entry==b.entry&&exit==b.exit&&
-            startled==b.startled&&echoSpecies==b.echoSpecies&&witness==b.witness&&echoTime==b.echoTime;
+        public bool Equals(PassageState b)=>phase==b.phase&&solved==b.solved&&diveCount==b.diveCount&&entry==b.entry&&exit==b.exit;
     }
 
     [DefaultExecutionOrder(520)]
@@ -75,7 +74,7 @@ namespace Alder
         internal static readonly Vector3 Well=new Vector3(24.38f,-.051f,29.18f);
         internal static readonly Vector3 Cover=new Vector3(32,.028f,44);
         internal static readonly Vector3 Origin=new Vector3(3600,120,0);
-        const float Prologue=20f,Ascent=11.8f,DrainCycle=3600;
+        const float Ascent=11.8f,DrainCycle=3600;
         internal const int Locks=40;
         AlderGame game;
         Camera eye;
@@ -92,7 +91,7 @@ namespace Alder
         internal bool Film=>State.phase is 1 or 3;
         internal bool Busy=>Film||exhibit>=0||open>=0||indexOpen||ArchiveVisible;
         internal float Now=>story.Clock;
-        float Flood=>Max(0,State.entry+Prologue+DrainCycle-Now);
+        float Flood=>Max(0,State.Landing+DrainCycle-Now);
         bool JournalOpen=>game.PausedForReading&&!Busy;
         public void Init(AlderGame owner){
             game=owner;story=owner.inquiry;eye=GetComponent<Camera>();
@@ -107,13 +106,33 @@ namespace Alder
             else if(game.hostBody)game.hostBody.BroadcastSump(value);
         }
         internal float Depth(Vector3 p)=>cave&&State.phase==2?cave.PoolDepth(p):0;
+        internal string ReturnLabel=>State.solved<Locks
+            ?"THE CREATION    /    Regulator "+(State.solved+1).ToString("00")
+            :"THE CREATION    /    Storm outfall";
+        // The shared repair count is the index of the next live control.
+        // Five short, staggered slots fit the working side of every panel.
+        Vector3 Arrival(int complete,int slot){
+            var offset=Offset(slot);
+            if(complete>=Locks)return cave.Exit-Vector3.forward*1.34f+offset;
+            int zone=complete/4;
+            float t=Karst.StationT(complete%4);
+            float lead=1.43f-offset.z*.76f;
+            var anchor=cave.Station(zone,complete%4);
+            var path=cave.At(zone,t-lead/Karst.Length);
+            // Follow the walkway height, but line up with the panel on bends.
+            path.x=anchor.x-.94f+offset.x*.87f;
+            return path;
+        }
         internal bool Recover(ReachPlayer actor,int slot){
-            if(!Travelling||!cave)return false;
-            int zone=Min(State.solved/4,9);
-            var p=cave.Checkpoint(zone);
-            if(State.solved%4!=0||State.solved==Locks)
-                p=cave.At(zone,Karst.StationT((State.solved-1)%4)-.019f);
-            actor.Place(p+Offset(slot)+Vector3.up*.12f,cave.Heading(zone,cave.Progress(p)));
+            if(!cave||State.phase!=2)return false;
+            int complete=Min((int)State.solved,Locks);
+            var target=complete==Locks?cave.Exit+Vector3.up*.73f:
+                cave.Station(complete/4,complete%4)+Vector3.up*1.29f;
+            var p=Arrival(complete,slot);
+            var direction=target-p-Vector3.up*1.692f;
+            float yaw=Atan2(direction.x,direction.z)*Rad2Deg;
+            float pitch=-Asin(Clamp(direction.normalized.y,-1,1))*Rad2Deg;
+            actor.Place(p+Vector3.up*.125f,yaw,pitch);
             if(actor.Local)game.Follow(actor);
             return true;
         }
@@ -131,6 +150,8 @@ namespace Alder
             if(panel==-1){
                 if(state.phase!=0||!NearMouth(actor.transform.position))return;
                 foreach(var p in ReachPlayer.Walkers)if(p&&p.InWorld(game))p.LeaveWagonForTravel();
+                int connected=game.Session?game.Session.ConnectedClientsIds.Count:1;
+                state.diveCount=(byte)Clamp(connected,1,AlderGame.PlayerLimit);
                 state.phase=1;state.entry=Now;SetState(state);return;
             }
             if(state.phase!=2||!cave)return;
@@ -148,7 +169,7 @@ namespace Alder
         void Advance(){
             var s=State;
             switch(s.phase){
-                case 1 when Now>=s.entry+Prologue:s.phase=2;SetState(s);break;
+                case 1 when Now>=s.Landing:s.phase=2;SetState(s);break;
                 case 3 when Now>=s.exit+Ascent:s.phase=4;SetState(s);break;
             }
         }
@@ -171,10 +192,10 @@ namespace Alder
             }
             if(state.phase==1){
                 float elapsed=Now-state.entry;
-                Descent(elapsed);
+                Descent(elapsed,state.DescentTime);
                 // The opaque chapter title hides the first build. A late join
                 // can still skip directly to ChangeStage's synchronous path.
-                if(elapsed>=16.02f&&eye.enabled){
+                if(elapsed>=state.DescentTime-3.98f&&eye.enabled){
                     if(!cave)BuildCavern();else cave.PrepareLanding();
                 }
                 return;
@@ -189,17 +210,16 @@ namespace Alder
                     DisplayRecord(seenCount-1);
                 }
             }
-            if(Authority)TriggerEcho(state);
-            PresentEcho(State);
+            // Authority keeps simulating other targets while the host is down.
+            TickFauna();
             if(walker.Incapacitated){CancelPage();return;}
             var pos=walker.transform.position;
             if(cave.NeedsRescue(pos)){
                 var spawn=cave.ResetPoint(pos);
                 walker.Place(spawn+Vector3.up*.17f,cave.Heading(cave.Zone(spawn),cave.Progress(spawn)));
-                game.Transition();CancelPage();Sound(2);
+                game.Transition();CancelPage();
             }
             if(open>=0&&open<Locks&&(pos-cave.Station(open/4,open%4)).sqrMagnitude>13)CancelPage();
-            TickFauna();
             if(exhibit>=0&&(Threatened||(pos-cave.EvidencePoint(exhibit)).sqrMagnitude>16))CancelPage();
             Ambience();
         }
@@ -217,15 +237,15 @@ namespace Alder
             int slot=walker.PassageSlot;
             game.CrossChapter();CancelPage();
             if(s.phase==1){
-                BeginFilm();
+                BeginFilm(s.CastSize);
             }else if(s.phase==2){
                 EndFilm();BuildCavern();Underground(true);
-                if(s.solved==0&&Now-s.entry<Prologue+15)
+                if(s.solved==0&&Now<s.Landing+15)
                     walker.Place(cave.Spawn+Offset(slot),0,-12);
                 else Recover(walker,slot);
                 if(!walker.Lamp)walker.Equip(true,false);
                 if(walker.FlareSelected)walker.SelectFlare(false);
-                seenCount=-1;game.Transition();Sound(2);
+                seenCount=-1;game.Transition();
             }else if(s.phase==3){
                 EndEcho();BuildCavern();Underground(true);BeginAscent();
             }else if(s.phase==4){
@@ -244,7 +264,10 @@ namespace Alder
             if(active){
                 far=eye.farClipPlane;eye.farClipPlane=148;
                 Silence(GetComponent<AlderRain>());
-                Silence(GetComponent<Soundscape>());
+                // The storm mixer lives on the weather rig in the valley.
+                // Pause only the mixer for this observer and restore it on exit.
+                foreach(var storm in FindObjectsByType<Soundscape>())
+                    if(storm.observer==eye||(!storm.observer&&storm.game==game))Silence(storm);
                 Silence(GetComponent<NightScore>());
                 Silence(GetComponent<RainCeiling>());
                 Silence(GetComponent<PredatorView>());

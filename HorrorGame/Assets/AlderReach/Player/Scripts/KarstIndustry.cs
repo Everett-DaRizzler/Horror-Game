@@ -29,9 +29,32 @@ namespace Alder
                     m.Box(Oak,jamb+Y*1.94f,V(.23f,5.4f,.23f));
                     m.Beam(Oak,jamb+Y*2.75f,jamb+Y*4.49f-sign*X*1.39f,.19f,.21f);
                     m.Box(Rust,jamb+Y*4.27f,V(.28f,.29f,.28f));
+                    // Old iron straps lap the upper brace and the cap.
+                    var joint=jamb-X*(sign*1.26f)+Y*4.49f;
+                    var bracket=joint-Z*.165f;
+                    m.Box(j%4==0?Steel:Rust,bracket,V(.306f,.348f,.033f));
+                    m.Box(Rust,joint-.182f*Y,V(.31f,.039f,.343f));
+                    for(int stud=0;stud<3;stud++){
+                        var bolt=bracket+X*((stud-1)*.092f)+Y*(stud==1?-.081f:.065f);
+                        m.Pipe(Coal,bolt-.015f*Z,bolt-.025f*Z,.037f,10);
+                        m.Pipe(Steel,bolt-.024f*Z,bolt-.058f*Z,.026f,6);
+                    }
+                    var strap=p+Y*4.56f+X*sign*(2.78f+.05f*Sin(j));
+                    m.Box(Rust,strap,V(.12f,.32f,.349f));
+                    m.Pipe(Steel,strap-Z*.17f,strap-Z*.211f,.035f,6);
                     Stop(root,jamb+Y*1.98f,V(.23f,5.29f,.23f));
                 }
                 m.Box(Oak,p+Y*4.56f,V(7.43f,.29f,.31f));
+                // Hairline seasoning splits taper to nothing in the grain.
+                for(int k=0;k<4;k++){
+                    float t=j*9.365f+k*21.16f;
+                    var start=p+Y*(4.56f+.113f*Sin(t))+X*(2.74f*Cos(t*3.3f))-Z*.156f;
+                    float span=.22f+.74f*Abs(Sin(1.8f*t));
+                    var mid=start+X*(.52f*span)+Y*(.016f*Cos(t));
+                    m.Face(Coal,start,mid+.006f*Y,mid-.004f*Y,start-.001f*Y);
+                    var tip=start+X*span+Y*(.014f*Sin(t*.4f));
+                    m.Face(Coal,mid+.006f*Y,tip,tip-.001f*Y,mid-.004f*Y);
+                }
             }
             foreach(int at in new[]{29,56,112,137}){
                 var centre=Path(z+at,(at%2==0?-1:1)*3.13f);
