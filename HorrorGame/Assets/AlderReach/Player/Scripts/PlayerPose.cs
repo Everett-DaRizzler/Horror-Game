@@ -18,6 +18,8 @@ namespace Alder
         float signalObstruction;
         [System.NonSerialized] public bool seated;
         [System.NonSerialized] public float lookYaw;
+        [System.NonSerialized] public bool driving;
+        [System.NonSerialized] public float steering;
         float raised;
         public LayerMask groundLayers = Physics.DefaultRaycastLayers;
         [System.NonSerialized] public float leftGrip, bob;
@@ -674,6 +676,16 @@ namespace Alder
                 .057f - pendulum * (.172f + .067f * run) + .046f * run + .024f * rest - .016f * acceleration);
             if (seated) free=new Vector3(-.147f,1.218f,.38f);
             Quaternion relaxed = Quaternion.Euler(-10f + 21f * pendulum - run * 17f, 5f + rest * 5f, -6f);
+            if (driving)
+            {
+                // Follow the nine o'clock grip around the service wagon's
+                // raked steering column. Release it for the radio pickup arc.
+                Quaternion turnWheel=Quaternion.AngleAxis(steering,new Vector3(0,-.333f,.943f));
+                Vector3 rim=new Vector3(.008f,1.286f,.578f)+turnWheel*new Vector3(-.182f,.027f,.0095f);
+                relaxed=turnWheel*Quaternion.Euler(-69f,2f,8f);
+                free=rim-relaxed*LGrip;
+                leftGrip=Mathf.Max(leftGrip,.89f*(1f-approach));
+            }
             if (wade > 0f) free += wade * gait * new Vector3(-.071f, .107f, .046f);
             if (armsUp > 0f)
             {
@@ -693,7 +705,7 @@ namespace Alder
             // only for the final centimetres, leaving both arm lengths intact.
             Vector3 extension = target - Local(left.up);
             float available = left.fore.localPosition.magnitude + left.hand.localPosition.magnitude - .002f;
-            float shift = Mathf.Clamp(extension.magnitude - available, 0, .088f) * approach;
+            float shift = Mathf.Clamp(extension.magnitude - available, 0, .088f) * (driving?1f:approach);
             left.up.position += rig.TransformVector(extension.normalized * shift);
             // Let the wrist pass the flank before the elbow swings forward.
             // An early pole change aligns it with the wrist and flips the sleeve.

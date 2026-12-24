@@ -4,6 +4,10 @@ Open the repository’s `HorrorGame` folder in Unity 6000.7.0f1. Choose **Alder 
 
 Read the orange search notice at the shelter and the list at the checkout across the road. See [The Imitation](Night.md) for controls and [the walkthrough](Walkthrough.md) for spoilers.
 
+In the three-house search use **H** to reopen evidence and **M → Tab** for the street directory. Decide together before jumping into the well. It takes everyone below for at least one hour of the same session. **J** and **M** open the underground records and route. The [chapter guide](Creation.md) explains the controls.
+
+From the start, take **key 06** from the FLEET rack above the three gauges in the mill office. Anyone can collect it for the group. The driver enters the amber wagon at its front left door with **E**. Steer with **A/D**, accelerate with **W**, slow or reverse with **S** and brake with **Space**. Use **E** to park, then **E** to get out. There are three bench places behind the two front seats. If the driver leaves, a seated passenger can use **R** to take the wheel once the wagon has stopped.
+
 [Downpour](Downpour.md) updates the walker and the storm. In first person, watch the right cuff and the fingers around the radio. To see facial motion, stand close to a teammate. Take a few steps inside Alder Market after crossing the wet street. The water carried indoors fades with each step.
 
 ## Controls
@@ -49,7 +53,7 @@ Walk speed is 2.1875 m/s and run speed is 5.8125 m/s after acceleration on level
 
 Near the Route 6 shelter, try **153** and **155 River Road**. Aim at a front door from within 2.55 m and press **E** to swing it open. The small switches inside the doorway control the sitting room and kitchen. The bedroom and washroom have their own switches. Front and rear locks agree. **159 River Road** is a locked example. A locked handle rattles. [The Imitation](Night.md) adds shared keys to five addresses and one car.
 
-Go to the blue estate wagon outside Alder Market. Aim at either front side door or its glass, then press **E**. Move the mouse to look around the parked cabin. Press **E** again to step back out. The game checks the ground and headroom beside the car, then checks the opposite side if needed. A partner can use the other seat. Driving and animated car doors are outside this pass. The burgundy saloon on River Road is locked.
+Go to the blue estate wagon outside Alder Market. Aim at either front side door or its glass, then press **E**. Move the mouse to look around the parked cabin. Press **E** again to step back out. The game checks the ground and headroom beside the car, then checks the opposite side if needed. A partner can use the other seat. This car stays parked. Only the amber estate by the mill is drivable. The burgundy saloon on River Road is locked.
 
 ## Walking through water
 
@@ -59,7 +63,9 @@ Both clients use the same storm and share the player's depth through four bits i
 
 ## Set up co-op
 
-Use the same game update on every computer. For the December 23 flare change, open an existing protocol 13 project, exit Play mode and choose **Assets → Import Package → Custom Package**. Select **Alder Reach - Flare Respawn.unitypackage** and import `ReachSignal.cs` on each computer that needs the update. The package contains only the flare script. The older setup steps below describe the original co-op distribution.
+Pale Echoes uses **protocol 15**. Each guest who already has The Creation (protocol 14) should back up local edits, exit Play mode and choose **Assets → Import Package → Custom Package**. Select **Alder Reach - Pale Echoes.unitypackage**, import every item and wait for compilation to finish. Keep the original scene and Unity project link. Everyone needs matching code.
+
+For an older distribution, reach the protocol 13 project first, import **Alder Reach - The Creation.unitypackage** and then import **Alder Reach - Pale Echoes.unitypackage**. The Creation includes the flare respawn fix.
 
 - **Existing co-op project** — Back up local edits and exit Play mode. Choose **Assets → Import Package → Custom Package** and select **Alder Reach - Downpour.unitypackage**. If Unity asks, install or upgrade Multiplayer Services 2.5.1. Import all listed items. This cumulative update keeps the scene already on that computer.
 - **New player** — Extract **Alder Reach - Red Signal - Full Unity Project.zip** into a new folder. In Unity Hub, choose **Projects → Add → Add project from disk** and select the extracted `HorrorGame` folder. Then apply the update above before joining anyone.
@@ -81,7 +87,7 @@ Hosting or joining online starts anonymous Unity Authentication automatically. U
 1. The host presses **F2 → Local network (N) → Host LAN (H)**.
 2. Guests press **F2 → Local network (N)**, click the address field or press **Tab**, then enter the host's local IPv4 address. Choose **Join LAN** or press **Enter**. The default `127.0.0.1` only reaches the same computer.
 
-Both modes require The Imitation on all computers (protocol 13). LAN uses direct UDP on port 7777. Use a trusted local network. LAN has no transport encryption and requires no Relay connection or service sign-in.
+Both modes require Pale Echoes on all computers (protocol 15). LAN uses direct UDP on port 7777. Use a trusted local network. LAN has no transport encryption and requires no Relay connection or service sign-in.
 
 ## During either session
 

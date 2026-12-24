@@ -38,7 +38,7 @@ namespace Alder
         AlderWeather weather;
         Camera view;
         MaterialPropertyBlock property;
-        float[] levels;
+        float[] levels,driveLevel;
         Color[] lampGlass;
         float[] sourceRadius;
         float fogTop;
@@ -64,6 +64,7 @@ namespace Alder
             baseEV=exposure.fixedExposure.value;
             baseFog=fog.meanFreePath.value;
             levels=new float[circuits.Length];
+            driveLevel=new float[levels.Length];
             lampGlass=new Color[levels.Length];
             sourceRadius=new float[levels.Length];
             fogTop=fog.maximumHeight.value;
@@ -72,6 +73,7 @@ namespace Alder
             for(int i=0;i<levels.Length;i++){
                 levels[i]=-1;
                 var lamp=circuits[i].source;
+                driveLevel[i]=lamp?DesignLevel(circuits[i]):1;
                 if(lamp&&(circuits[i].street||lamp.name=="Practical ffdeaa"||lamp.name=="Practical ffad57")){
                     lampGlass[i]=lamp.color;
                     sourceRadius[i]=lamp.shapeRadius;
@@ -150,6 +152,7 @@ namespace Alder
             if(!live||!view.enabled)return;
             float t=story.Clock;
             Sunset(t);
+            if(CreationPassage.Below(view))return;
             float ending=t-story.EndingAt;
             bool black=story.Progress.Ending==1;
             Outage=black?SmoothStep(0,1,InverseLerp(.2f,1.43f,ending)):0;
@@ -172,7 +175,7 @@ namespace Alder
                     c.source.color=Color.Lerp(new Color(1,.698f,.413f),lampGlass[i],.29f);
                     c.source.shapeRadius=.144f;
                 }
-                c.source.intensity=c.startPower*weight*DesignLevel(c);
+                c.source.intensity=c.startPower*weight*driveLevel[i];
                 if(!c.diffuser)continue;
                 property.Clear();
                 // HDRP emission is already in linear units. A second colour-space conversion

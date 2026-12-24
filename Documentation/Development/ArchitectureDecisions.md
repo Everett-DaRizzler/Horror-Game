@@ -33,6 +33,14 @@ This file records approved technical decisions. Do not treat proposals as approv
 | Asset sourcing/licensing policy | Proposed | Prefer original or clearly licensed assets; document provenance |
 | CI/build pipeline | Not decided | Inspect repository and user workflow |
 
+## December 23, 2026 • The Creation
+
+The owner requested a shared well chapter, a three-house investigation and a locked five-seat vehicle. The implementation keeps the surface scene loaded, builds the caverns away from the valley and removes them on return. The host owns chapter transitions, validated puzzle progress and the vehicle simulation. The wire format originally moved to protocol 14. [The Creation](Creation.md) covers controls, tradeoffs and tests.
+
+## December 23, 2026 • Pale Echoes
+
+The host records the independent wagon key in the investigation and validates its pickup against the mill hook. The well has no prerequisite. A trip subtracts its duration from surface encounter escalation on return. Protocol 15 synchronizes the seven possible surprise encounters using the witness, time, species and a spent-location mask. A late join receives the current state. See [Pale Echoes](PaleEchoes.md).
+
 ## December 16–17, 2026 • Leave a Light
 
 | Subject | Status | Decision and consequence |

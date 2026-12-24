@@ -106,8 +106,8 @@ namespace Alder
             axes=Vector2.ClampMagnitude(axes,1);
             // Sample only on the owning peer. Network pose snapshots already include displacement.
             Vector3 current=Vector3.zero;
-            WaterDepth=0;
-            if(waterways!=null)foreach(var water in waterways)
+            WaterDepth=game?game.CreationDepth(transform.position):0;
+            if(WaterDepth<=0&&waterways!=null)foreach(var water in waterways)
             {
                 if(!water||!water.TryCurrent(transform.position,out float level,out Vector3 flow)||level<=WaterDepth)continue;
                 WaterDepth=level;
@@ -179,7 +179,8 @@ namespace Alder
             }
             if(Seated)
             {
-                transform.position=Car.Seat(Side);
+                transform.position=SeatPosition;
+                if(AboardWagon)transform.rotation=Car.transform.rotation;
                 effort=MoveTowards(effort,0,dt*.32f);
                 grounded=true;motion=Vector2.zero;up=WaterDepth=0;
             }
@@ -200,6 +201,7 @@ namespace Alder
             UpdateSignal(dt);
             body.torchRaised=lamp||FlareSelected;
             body.seated=Seated;body.lookYaw=DeltaAngle(Heading,yaw);
+            WagonPose();
             body.Pose(motion,grounded,up,pitch,draw,effort,Local&&!review,dt,WaterDepth);
             fingers.SetBlendShapeWeight(0,100*body.leftGrip);
             faceTime+=dt;

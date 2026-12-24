@@ -6,7 +6,7 @@ namespace Alder
         {
             Note(Leaf.ShelterNotice, "Search notice", "Alder Reach  /  November 7, 1996",
                 "The town has gone quiet. Nobody has reported for the morning shift. All calls to the houses on River Road go unanswered.\n\nIf you're with the search party, sign in at Alder Market. It's right across the road.",
-                "Go to Alder Market. Read the list at the checkout.");
+                "Read the list at Alder Market. Need a car? The amber wagon key hangs in the mill office, east across the bridge.");
 
             Note(Leaf.MarketRota, "The search list", "Alder Market  /  Volunteer desk",
                 "I crossed the Bells off the list when Len called. Then I remembered we took their phone out on Tuesday.\n\nStart at Ruth's house, 153 River Road. She left a key on the sitting room table.",
@@ -37,11 +37,11 @@ namespace Alder
                 "Who did Mae see twice? Choose Len Bell. Take the next report at 171 River, sitting room.");
 
             Note(Leaf.EastChit, "One under the lamp", "171 River Road  /  Hal's notebook",
-                "Don't wave to the one under the streetlight. I raised one arm and it raised the wrong one. I tried again. It got it right.\n\nI hid the key to 175 River in the shed at 149 Cedar. The box code is 317.",
-                "Find the shed on the River Road side of 149 Cedar. Set the three wheels to 317.");
+                "Don't wave to the one under the streetlight. I raised one arm and it raised the wrong one. I tried again. It got it right.\n\nI locked my shed after what I saw in the yard. The key is in my bedroom safe. Look on the nightstand beside it.",
+                "Stay at 171 River. Read the note beside the safe in the bedroom.");
 
             Note(Leaf.ShedDial, "The tool box", "149 Cedar Avenue  /  Inside the shed",
-                "Hal wrote the combination inside his notebook at 171 River. Three, one, seven.\n\nA second hand has scratched 317 in the lid. The numbers start out backwards. By the sixth row you can't tell the two hands apart.",
+                "The faded tag on the shed key from Hal's safe reads 3 · 1 · 7.\n\nA second hand has scratched 317 in the lid. The numbers start out backwards. By the sixth row you can't tell the two hands apart.",
                 "Set 317. Use the key at 175 River Road. Read the bedroom log.");
 
             Note(Leaf.OutboundSheet, "The same truck", "Dee Kent  /  Gate log",
@@ -72,9 +72,9 @@ namespace Alder
                 "The spring clip is for a return trip. A damp scrap under it has a list of names with every one crossed out.\n\nIn tiny letters at the bottom, “We've already sent these people home.”",
                 "A sketch of a bus. Every window is filled in with pencil.");
 
-            Note(Leaf.TallySlot, "Take seven", "Mill tally office  /  Tape transcript",
-                "FIRST TAKE    A breath. “Search.”\nFOURTH TAKE    “This is the search party.”\nSEVENTH TAKE    My voice. Even the little cough I do before pressing the button.\n\nRuth wrote, “The radio here is dead. Call for help from North Spur Relay.”",
-                "Go east past the mill turnoff. Take the ridge road north to North Spur Relay. Transmit for help.");
+            Note(Leaf.TallySlot, "The mill tape", "Mill tally office  /  Tape transcript",
+                "FIRST TAKE    A breath. “Search.”\nFOURTH TAKE    “This is the search party.”\nSEVENTH TAKE    My voice. Even the little cough I do before pressing the button.\n\nRUTH    “I was alone in the wagon when I played this back. Someone in the rear seat coughed first.”",
+                "Pick the spool with your cough. Then drive up to North Spur Relay and transmit for help.");
 
             Note(Leaf.HallRegister, "All seats empty", "Community Hall  /  Evacuation register",
                 "The last bus left empty. I checked beneath the seats myself.\n\nAt the end of the street the springs settled all at once, like everybody sat down together.\n\nThe fire watcher had a good view from Hemlock Lookout.",

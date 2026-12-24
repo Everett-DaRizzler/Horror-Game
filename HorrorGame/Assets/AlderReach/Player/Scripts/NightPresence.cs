@@ -93,12 +93,13 @@ namespace Alder
             bool west=record.Done(Leaf.ClockCards),east=record.Done(Leaf.Tracing);
             int clues=0;
             for(uint v=(record.solved>>2)&16383;v!=0;v&=v-1)clues++;
-            int stage=(clock>=60*climax||west&&east)?3:
-                (clock>=60*hunt||(west||east)&&clues>=8)?2:
-                (clock>=60*signs||clues>=3)?1:0;
+            float surfaceTime=Max(0,clock-(game.passage?game.passage.BelowSeconds:0));
+            int stage=(surfaceTime>=60*climax||west&&east)?3:
+                (surfaceTime>=60*hunt||(west||east)&&clues>=8)?2:
+                (surfaceTime>=60*signs||clues>=3)?1:0;
             bool increased=stage>Stage;
             Stage=stage;
-            Pressure=Max(Clamp01(clock/(climax*60)),Min(.965f,clues/14f));
+            Pressure=Max(Clamp01(surfaceTime/(climax*60)),Min(.965f,clues/14f));
             if(Host){
                 if(increased&&roll!=null)waitFor=Min(waitFor,clock+Pick(7.2f,13.7f));
                 if(story.Ending){pose=new EncounterFrame{broken=pose.broken,panes=pose.panes};focus=null;}

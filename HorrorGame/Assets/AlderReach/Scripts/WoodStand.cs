@@ -385,10 +385,11 @@ namespace Alder
 
         void Paint(Camera camera)
         {
-            Vector3 eye=camera.transform.position;
-            GeometryUtility.CalculateFrustumPlanes(camera,clip);
             DrawnTrees=DrawnPlants=0;
             lampPass=null;
+            if(CreationPassage.Below(camera))return;
+            Vector3 eye=camera.transform.position;
+            GeometryUtility.CalculateFrustumPlanes(camera,clip);
             if(Application.isPlaying && camera==view &&
                 camera.TryGetComponent<PracticalShadows>(out var lights) &&
                 lights.isActiveAndEnabled && lights.BeginVegetationPass())lampPass=lights;
@@ -410,6 +411,8 @@ namespace Alder
         void LateUpdate()
         {
             if(!ready||!view)return;
+            // Retain the surface collider pool and seeded plots through the chapter.
+            if(CreationPassage.Below(view))return;
             var eye=view.transform.position;
             if(Application.isPlaying){
                 if((eye-lastCentre).sqrMagnitude>16)Forest(view,eye,true);

@@ -5,19 +5,35 @@ namespace Alder
     public sealed partial class NightShift
     {
         static readonly string[] bearings={"N","NE","E","SE","S","SW","W","NW"};
+        bool FollowingSafe=>Progress.Lead==Leaf.ShedDial&&!Progress.SafeSolved;
+        string WagonBearing(){
+            if(!game.Local||game.Local.Seated||!game.wagon||!game.wagon.car||
+               Ending)return "";
+            var point=Progress.WagonKey?game.wagon.car.transform.position:MillKeyAim;
+            if(point==Vector3.zero)return "";
+            var d=point-game.Local.transform.position;
+            d.y=0;
+            int k=Mathf.RoundToInt(Mathf.Atan2(d.z,-d.x)*Mathf.Rad2Deg/45f);
+            return (Progress.WagonKey?"Amber wagon  ":"Mill office key  ")+(d.magnitude<3?"here":$"{Mathf.RoundToInt(d.magnitude)} m {bearings[(k+8)%8]}");
+        }
         string NextLead(){
             var id=Progress.Lead;
             if(id==Leaf.Count)return "";
-            string next="Next   /   "+NightBook.Place(id);
+            bool collect=Progress.WagonKey&&id==Leaf.RelayTranscript&&game.wagon&&game.wagon.car&&game.Local&&!game.Local.Seated&&
+                (game.Local.transform.position-SpurWagon.Bay).sqrMagnitude<165*165&&
+                (game.wagon.car.transform.position-SpurWagon.Bay).sqrMagnitude<16;
+            string next="Next   /   "+(collect?"Amber wagon at mill gate":FollowingSafe?NeighbourPlace:NightBook.Place(id));
             if((int)id>=sites.Length||!sites[(int)id].anchor)return next;
-            var d=sites[(int)id].Aim-game.Local.transform.position;
+            var d=(collect?game.wagon.car.transform.position:FollowingSafe?NeighbourAim(NeighbourLead):sites[(int)id].Aim)-game.Local.transform.position;
             d.y=0;
             int sector=Mathf.RoundToInt(Mathf.Atan2(d.z,-d.x)*Mathf.Rad2Deg/45f);
             return next+(d.magnitude<3?"   ·   Here":$"   ·   {Mathf.RoundToInt(d.magnitude)} m {bearings[(sector+8)%8]}");
         }
         public void MapLead(float width,float top){
             float y=Mathf.Max(0,(top-26)*.5f);
-            Mid(0,y,width,26,NextLead(),width<500?13:16,Straw,true);
+            string lead=NextLead(),car=WagonBearing();
+            if(car.Length>0&&!lead.Contains("Amber wagon")&&width>576)lead+="       /       "+car;
+            Mid(0,y,width,26,lead,width<710?13:16,Straw,true);
         }
         // Match the printed field map. Travel along +Z goes east across the bridge.
         void DirectoryPage()
@@ -56,13 +72,13 @@ namespace Alder
             Mid(128,263,169,29,"ROUTE 6 SHELTER",13,Red,true);
             Block(305,279,68,1,Red);
             Block(X(-3.4f)-4,Y(-5.25f)-4,8,8,Red);
-            if(Progress.Read(Leaf.EastChit))
+            if(Progress.SafeSolved)
                 Mid(X(44)-23,Y(40)-10,46,19,"SHED",12,Red,true);
             if(Progress.Done(Leaf.PlateEnvelopes))
                 Mid(X(56)-27,Y(62)-9,54,20,"FN 384",12,Red,true);
             var lead=Progress.Lead;
             if(lead!=Leaf.Count&&(int)lead<sites.Length&&sites[(int)lead].anchor){
-                var goal=sites[(int)lead].Aim;
+                var goal=FollowingSafe?NeighbourAim(NeighbourLead):sites[(int)lead].Aim;
                 float x=X(goal.z),y=Y(goal.x);
                 if(x>25&&x<877&&y>85&&y<540){
                     // Bracket the next address without obscuring a number or the player marker.
@@ -92,7 +108,11 @@ namespace Alder
                 }
             }
             Block(0,562,902,52,Cover);
-            Print(26,563,520,49,Ending?"Search closed":NextLead(),17,LeafWhite,true);
+            string main=Ending?"Search closed":NextLead(),car=WagonBearing();
+            if(car.Length>0&&!main.Contains("Amber wagon")){
+                Print(26,563,510,24,main,16,LeafWhite,true);
+                Print(26,587,510,23,car,15,Straw,true);
+            }else Print(26,563,510,49,main,17,LeafWhite,true);
             Print(540,564,354,23,here?"Red circle   /   You     [ ]   /   Next stop":"Outside town",14,Straw,true);
             Print(540,586,354,22,"Tab   /   Field map        M   /   Fold",14,Silver);
         }

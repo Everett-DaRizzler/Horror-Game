@@ -7,6 +7,10 @@
 
 This document is the source of truth for Codex and all specialist agents. Do not silently reinterpret or expand these requirements. If a change would materially alter the experience, ask the user.
 
+## December 23 addition to The Imitation
+
+The bedroom safe at 171 River Road connects three houses. Its contents include a key, a dated journal and four photographs. Jumping down the unmarked, open well at any point before the ending starts an optional chapter for the whole group. **Chapter 1.5 • The Creation** takes at least an hour, reveals how the creatures formed and returns everyone to Chapter 1 by a storm drain. Keep the party's evidence and leave the ending open to interpretation. Key 06 hangs in the mill office from the start and unlocks the wagon for two front and three rear occupants. Keep the mill recording puzzle for the final transmission. See [The Creation](Development/Creation.md).
+
 ## 1. Core experience
 Create a highly suspenseful horror experience. The primary source of fear is anticipation, uncertainty, and the feeling that something is wrong—not constant jumpscares or nonstop combat. The game should be frightening even during quiet moments when no creature is visible.
 

@@ -330,6 +330,7 @@ namespace Alder
         void LateUpdate()
         {
             if(!eye||!eye.isActiveAndEnabled||matrices==null)return;
+            if(CreationPassage.Below(eye)){Probes=0;return;}
             Vector3 at=eye.transform.position;
             var cell=new Vector2Int(FloorToInt(at.x/CellSize),FloorToInt(at.z/CellSize));
             bool moved=!started||(cell-centre).sqrMagnitude>9;
@@ -345,8 +346,9 @@ namespace Alder
         void Paint(ScriptableRenderContext context,Camera camera)
         {
             if(camera!=eye||!started||matrices==null||!isActiveAndEnabled)return;
-            var at=eye.transform.position;
             Drawn=Airborne=Batches=0;
+            if(CreationPassage.Below(camera))return;
+            var at=eye.transform.position;
             GeometryUtility.CalculateFrustumPlanes(eye,planes);
             float now=game&&game.Session&&game.Session.IsListening?(float)game.Session.ServerTime.Time:Time.time;
             foreach(var pair in resident){

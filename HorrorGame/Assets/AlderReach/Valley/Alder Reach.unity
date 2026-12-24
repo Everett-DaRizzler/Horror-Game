@@ -180581,10 +180581,10 @@ MonoBehaviour:
   actors:
   - {fileID: 764585303}
   - {fileID: 1514141873}
-  firstShape: 0.32
-  signs: 1
-  hunt: 3
-  climax: 5
+  firstShape: 1.5
+  signs: 5
+  hunt: 13
+  climax: 19
   peripheralMin: 34
   peripheralMax: 61
   alertRange: 27
@@ -180596,6 +180596,8 @@ MonoBehaviour:
   rushLimit: 10
   searchLimit: 4.9
   shelterGrace: 4
+  pursuitSeconds: 78
+  trailMemory: 14
   sequenceSeed: 0
   crossings:
   - name: River Road   /   back of the shop
@@ -2033201,6 +2033203,8 @@ MonoBehaviour:
   foamLevel: 0.148
   dripLevel: 0.235
   wadeLevel: 0.555
+  cabinLevel: 0.258
+  sashLevel: 0.214
   solidLayers:
     serializedVersion: 2
     m_Bits: 4294967291

@@ -18,7 +18,7 @@ namespace Alder
         public AccessPoint[] access=Array.Empty<AccessPoint>();
         internal ReachPlayer hostBody;
         public NightShift inquiry {get;private set;}
-        public bool PausedForReading=>menu||MapVisible||(inquiry&&inquiry.HoldingPage);
+        public bool PausedForReading=>menu||MapVisible||CreationBusy||(inquiry&&inquiry.HoldingPage);
         public BoxCollider rangerMap;
         internal EntryAudio hardware;
         internal NightPresence presence;
@@ -89,6 +89,8 @@ namespace Alder
             previousBackground=Application.runInBackground;
             weather.Apply(0);weather.torch.enabled=false;view.fieldOfView=67;
             view.nearClipPlane=.025f;
+            FitSpurWagon();
+            PrepareCreation();
         }
         // This valley uses mesh details and post-GBuffer wet tracks. It has no
         // HDRP decal materials. Let opaque Lit meshes write depth as they write
@@ -158,7 +160,7 @@ namespace Alder
         public void Rescue(){if(Local)Local.ReturnToStart();}
         public void Follow(ReachPlayer actor)
         {
-            if(Surveying||Local!=actor)return;
+            if(Surveying||Local!=actor||CreationCamera)return;
             var t=actor.transform;
             transform.SetPositionAndRotation(t.TransformPoint(0,1.692f+actor.body.bob,.124f),
                 Quaternion.Euler(actor.Pitch,actor.Yaw,0));
@@ -226,7 +228,7 @@ namespace Alder
             session=go.AddComponent<NetworkManager>();
             session.NetworkConfig=new NetworkConfig{
                 PlayerPrefab=player.gameObject,NetworkTransport=transport,TickRate=30,
-                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=13};
+                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=15};
             try{configure(transport);}
             catch(Exception)
             {
@@ -347,10 +349,18 @@ namespace Alder
         {
             var k=Keyboard.current;var m=Mouse.current;
             if(Local&&Local.Incapacitated){wasOn=false;prompt=null;return;}
-            if(k!=null&&k.f8Key.wasPressedThisFrame&&!session&&!RelayBusy){Survey(!Surveying);return;}
+            if(!menu&&Local&&CreationInput(k,focused)){
+                wasOn=false;prompt=null;
+                bool radio=!CreationCamera&&focused&&m!=null&&m.rightButton.isPressed;
+                Local.Equip(Local.Lamp,radio);
+                Local.voice.SetTalk(MicAllowed&&!CreationCamera,radio);
+                if(!CreationCamera)Local.Drive(Vector2.zero,false,false,dt);
+                return;
+            }
+            if(!InCreation&&k!=null&&k.f8Key.wasPressedThisFrame&&!session&&!RelayBusy){Survey(!Surveying);return;}
             if(Surveying)return;
             if(inquiry&&inquiry.IsFinale&&menu&&!connecting&&!RelayBusy)SetMenu(false);
-            if(inquiry&&!menu&&inquiry.Handle(k,focused)){
+            if(inquiry&&!InCreation&&!menu&&inquiry.Handle(k,focused)){
                 wasOn=false;prompt=null;
                 bool talking=focused&&m!=null&&m.rightButton.isPressed&&!inquiry.IsFinale;
                 Local.Equip(Local.Lamp,talking);Local.voice.SetTalk(MicAllowed&&!inquiry.IsFinale,Local.Speaking);
@@ -369,7 +379,7 @@ namespace Alder
             if(!Local||leaving)return;
             // Keep menu input from reaching the world on the frame the panel closes.
             bool active=focused&&k!=null&&m!=null&&!menu&&!consumed;
-            if(active&&k.mKey.wasPressedThisFrame)ShowMap(!MapVisible);
+            if(active&&!InCreation&&k.mKey.wasPressedThisFrame)ShowMap(!MapVisible);
             active&=!MapVisible;
             Vector2 axis=Vector2.zero;
             if(active)
@@ -389,6 +399,9 @@ namespace Alder
         public string Inspect(bool use)
         {
             if(!Local||Local.Incapacitated)return null;
+            if(InCreation)return InspectCreation(use);
+            if(InspectWagon(use,out var wagonHint))return wagonHint;
+            if(inquiry&&!Local.Seated){var clue=inquiry.InspectNeighbour(use);if(clue!=null)return clue;}
             if(Local.Seated)
             {
                 var car=Local.Car;
@@ -471,13 +484,14 @@ namespace Alder
                 float a=Local.Blackout;
                 Fill(new Rect(0,0,w,h),new Color(.005f,.007f,.009f,a));
                 if(a>.98f){
-                    var msg="R O U T E   6     /     "+(Local.Deaths==1?"Back at the shelter":"Back at the shelter  ·  "+Local.Deaths);
+                    var msg=InCreation?"THE CREATION    /    Back at the last relay":"R O U T E   6     /     "+(Local.Deaths==1?"Back at the shelter":"Back at the shelter  ·  "+Local.Deaths);
                     float size=caption.CalcSize(new GUIContent(msg)).x;
                     GUI.Label(new Rect((w-size)*.5f,h*.65f,size+3,26),msg,caption);
                 }
                 return;
             }
-            if(inquiry&&!menu&&inquiry.Draw(w,h)){if(!inquiry.IsFinale)VoiceLine(w,h);return;}
+            if(!menu&&DrawCreation(w,h))return;
+            if(inquiry&&!InCreation&&!menu&&inquiry.Draw(w,h)){if(!inquiry.IsFinale)VoiceLine(w,h);return;}
             if(MapVisible&&chart)
             {
                 Fill(new Rect(0,0,w,h),new Color(.015f,.018f,.016f,.8f));

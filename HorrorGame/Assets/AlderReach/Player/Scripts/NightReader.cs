@@ -51,13 +51,17 @@ namespace Alder
             Block(50,61,534,1,Faint);
             Print(51,22,531,39,doc.source.ToUpperInvariant(),15,Red,true);
             Print(49,73,534,51,doc.title,35,India,true);
-            string body=sealedPage?
-                "This is further along the search route. Come back here after the earlier clues.":doc.body;
+            bool keyNearby=id==TallySlot&&!Progress.WagonKey&&!Ending;
+            string body=sealedPage&&keyNearby?
+                "The tape can wait. Look up on the wall above the three gauges. The key on the orange tag starts the amber wagon by the mill gate.\n\nCome back to the recorder after following the town clues.":
+                sealedPage?"This is further along the search route. Come back here after the earlier clues.":doc.body;
             Print(51,139,535,222,body,20,India,false,TextAnchor.UpperLeft,true);
             Print(51,357,530,55,sealedPage?"Find the previous clues in order.":doc.footer,17,Red,true,TextAnchor.MiddleLeft,true);
             Block(51,417,534,1,Faint);
             Print(51,425,522,23,Place(id),15,Faint,true);
-            string message=done?Reward(id):!ready?Missing(id):InJournal?"Return here to examine the original.":Response;
+            string message=done&&keyNearby?"Key 06 hangs above the three gauges. Take the amber wagon up to North Spur Relay.":
+                done&&id==ShelterNotice&&Progress.WagonKey?"Wagon key 06 collected. M shows where you parked.":
+                done?Reward(id):!ready?Missing(id):InJournal?"Return here to examine the original.":Response;
             if(string.IsNullOrEmpty(message))message=choice?
                 (last?"The second choice ends the search for everyone.":id==Tracing?"Check your flashlight.   /   F   toggles it with the page down.":"J   /   Compare with the other papers."):
                 "Filed   /   J   to read this again";
@@ -69,11 +73,12 @@ namespace Alder
             for(int j=0;j<(int)Count;j++){
                 var item=(Leaf)j;
                 if(!Progress.Read(item)&&item!=id)continue;
-                int y=81+21*k++;
+                int y=81+20*k++;
                 if(item==id)Block(644,y,243,21,Straw);
                 if(!Progress.Done(item))Block(650,y+8,5,5,item==id?Red:Straw);
                 Print(662,y,223,21,Get(item).title,15,item==id?India:LeafWhite,item==id);
             }
+            if(Progress.SafeNote)Print(654,548,231,24,InJournal?"H    /    Hal's evidence":"Esc then H   /   Hal's evidence",14,Straw,true);
             Print(654,576,230,23,"M then Tab   /   Directory",14,Silver);
             if(choice){
                 if(id==ShedDial){
@@ -145,9 +150,15 @@ namespace Alder
                 string note=Time.unscaledTime<tipUntil?toast:
                     !Ending&&!Progress.Done(ShelterNotice)&&Clock<18?"Route 6  /  Read the orange search notice.   E   Read   M   Map":null;
                 if(!string.IsNullOrEmpty(note)){
-                    float width=Mathf.Min(564,w-20);
-                    Block((w-width)/2,h*.117f,width,37,Cover);
-                    Mid((w-width)/2,h*.117f,width,37,note,w<615?13:16,LeafWhite);
+                    if(note==WagonReceipt){
+                        float width=Mathf.Min(620,w-20),height=w<470?88:61;
+                        Block((w-width)/2,h*.117f,width,height,Cover);
+                        Print((w-width)/2+9,h*.117f,width-18,height,note,w<615?13:16,LeafWhite,true,TextAnchor.MiddleCenter,true);
+                    }else{
+                        float width=Mathf.Min(564,w-20);
+                        Block((w-width)/2,h*.117f,width,37,Cover);
+                        Mid((w-width)/2,h*.117f,width,37,note,w<615?13:16,LeafWhite);
+                    }
                 }
                 if(!Ending&&!game.Local.Seated)
                     Block(w*.5f-1.5f,h*.5f-1.5f,3,3,new Color(1,.92f,.76f,.53f));
@@ -160,6 +171,7 @@ namespace Alder
             try{
                 if(IsFinale)FinalCard(Clock-EndingAt);
                 else if(game.MapVisible)DirectoryPage();
+                else if(ReadingNeighbour)DrawNeighbours();
                 else Document();
             }finally{GUI.matrix=matrix;}
             return true;

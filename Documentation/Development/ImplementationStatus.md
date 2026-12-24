@@ -6,9 +6,13 @@ Last updated on December 23, 2026.
 
 The Alder Reach environment is available in Unity. See [Alder Reach](AlderReach.md) for the scene, controls, asset layout, build tools, and limitations. The equipped scene starts in first person. See [the player handoff](Player.md) for controls, co-op setup and test boundaries. The creative requirements remain in [Game Requirements](../GameRequirements.md).
 
+## The Creation
+
+[Chapter 1.5](Creation.md) adds a route through three homes, an optional well descent with a shared return, and the five-seat mill wagon. Use The Creation followed by [Pale Echoes](PaleEchoes.md) on every computer for protocol 15. This opens the well and the mill office key route immediately. See the [player guide](Player.md) for setup.
+
 ## Flare respawn
 
-Each walker starts and respawns with one cartridge. Firing replaces any previous signal from that walker. `ReachSignal.cs` uses existing protocol 13 timestamps. Update all peers with the [single-script package](Player.md#set-up-co-op). The original checks below describe earlier releases.
+Each walker starts and respawns with one cartridge. Firing replaces any previous signal from that walker. `ReachSignal.cs` uses existing protocol 13 timestamps. That earlier package alone is insufficient for protocol 15. The original checks below describe earlier releases.
 
 In Unity Play Mode, 19 solo checks and 18 local multiplayer checks passed. Solo tests advanced the game clock and triggered catches through the gameplay code. A host, a guest and a late joiner on one computer verified independent ammo, duplicate request rejection and replacement beacons. No live Relay or separate computers were used in this pass.
 

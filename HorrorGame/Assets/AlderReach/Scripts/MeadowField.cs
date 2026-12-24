@@ -339,6 +339,7 @@ namespace Alder
                 Fill(cam.transform.position);Paint(cam);
             }
             else if(Application.isPlaying&&(cam==view||cam.cameraType==CameraType.SceneView)){
+                if(CreationPassage.Below(cam)){Drawn=Batches=0;return;}
                 double start=Time.realtimeSinceStartupAsDouble;
                 Paint(cam);
                 if(cam==view)UpdateMilliseconds+=(float)((Time.realtimeSinceStartupAsDouble-start)*1000);
@@ -348,6 +349,7 @@ namespace Alder
         void LateUpdate()
         {
             if(!ready||!view||!Application.isPlaying)return;
+            if(CreationPassage.Below(view)){Rays=0;UpdateMilliseconds=0;return;}
             double start=Time.realtimeSinceStartupAsDouble;
             // Per-camera instance draws belong to the frame being rendered.
             // LateUpdate only advances the streamed plant inventory.

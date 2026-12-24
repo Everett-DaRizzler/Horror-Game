@@ -43,9 +43,11 @@ namespace Alder
             recovery.OnValueChanged+=OnRecovery;
             if(recovery.Value.end>0)ApplyCatch(recovery.Value,true);
         }
-        internal bool Caught(){
+        internal bool Caught()=>RegisterCatch(game&&game.presence?game.presence.Current.variant:(byte)0);
+        internal bool CaughtBelow(byte species)=>RegisterCatch(species);
+        bool RegisterCatch(byte species){
             if(!ready||!game||!game.inquiry||game.inquiry.Ending||Protected||IsSpawned&&!IsServer)return false;
-            var hit=new Catch{end=game.inquiry.Clock+DownTime,kind=game.presence?game.presence.Current.variant:(byte)0};
+            var hit=new Catch{end=game.inquiry.Clock+DownTime,kind=species};
             if(IsSpawned)recovery.Value=hit;
             else OnRecovery(default,hit);
             return true;
@@ -80,6 +82,7 @@ namespace Alder
         }
         internal void ReturnToStart(){
             int slot=IsSpawned?startSlot.Value:0;
+            if(game.ReturnBelow(this,slot))return;
             Vector3 start=game.StartPoint(slot);
             // Release the occupied seat even if both normal dismounts are obstructed.
             if(Seated){

@@ -64,6 +64,8 @@ namespace Alder
             }
             // Open up at arm's length. Reduce output quickly on paper and ease
             // back up when a branch or a door frame moves out of the beam.
+            bool below=game&&game.passage&&game.passage.UndergroundView;
+            if(below)game.passage.MeterBrood(eye,gaze,ref range,ref faceGain);
             float target=InverseLerp(1.28f,9.6f,range);
             float response=target<beamFocus?32f:7f;
             beamFocus=axis==Vector3.zero?target:Lerp(beamFocus,target,1-Exp(-response*dt));
@@ -75,7 +77,7 @@ namespace Alder
             // A page lies closer than the floor below it. Its sheet is visual
             // geometry, so the physical ray alone tends to bleach its print.
             float paper=0;
-            if(game.inquiry&&range<3.8f){
+            if(!below&&game.inquiry&&range<3.8f){
                 foreach(var item in game.inquiry.sites){
                     if(!item.anchor)continue;
                     var offset=item.Aim-eye;
@@ -100,6 +102,13 @@ namespace Alder
             spill.range=Lerp(1.85f,4.2f,beamFocus);
             spill.intensity=Lerp(28,143,beamFocus)*Sqrt(faceGain*paperGain)
                 *Lerp(.14f,1,InverseLerp(.17f,.97f,surface));
+            if(below){
+                // More spill in the vault, without washing out a near face or a ledger.
+                float stone=SmoothStep(0,1,InverseLerp(1.45f,5.2f,surface))*Min(1,faceGain);
+                beam.intensity*=Lerp(1.12f,2.52f,stone);
+                beam.spotAngle+=10*stone; beam.innerSpotAngle+=6*stone;
+                spill.range+=2.6f*stone; spill.intensity*=Lerp(1.32f,5.4f,stone);
+            }
             if(Seated){
                 // At the side window the bezel sits centimetres from the glass.
                 beam.intensity=Min(beam.intensity,breach?16:Lerp(112,5600,beamFocus));

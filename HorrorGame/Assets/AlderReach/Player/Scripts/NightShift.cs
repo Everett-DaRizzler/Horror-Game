@@ -32,7 +32,7 @@ namespace Alder
         public int Round {get;private set;}
         public int Wheel {get;private set;}
         public string Response {get;private set;}
-        public bool HoldingPage=>Reading||Ending&&!released;
+        public bool HoldingPage=>Reading||ReadingNeighbour||Ending&&!released;
         public bool StreetMap {get;private set;}
         public bool IsFinale=>Ending&&!released;
         AlderGame game;
@@ -51,7 +51,7 @@ namespace Alder
             }
         }
 
-        void Awake(){game=GetComponent<AlderGame>();ImitationPrint.Install(sites);}
+        void Awake(){game=GetComponent<AlderGame>();ImitationPrint.Install(sites);PrepareNeighbours();PrepareMillKey();}
         public void ResetRound()
         {
             if(!game)game=GetComponent<AlderGame>();
@@ -64,6 +64,8 @@ namespace Alder
         {
             var old=Progress;
             Progress=next;
+            ApplyNeighbours(next);
+            ApplyMillKey(next,!immediate&&!old.WagonKey&&next.WagonKey);
             // The same house key operates both entrances, including on late joins.
             void Gate(int first,Leaf key){
                 game.access[first].locked=game.access[first+1].locked=!next.Done(key);
@@ -128,7 +130,7 @@ namespace Alder
         public bool Accept(ReachPlayer actor,Leaf id,int answer,out RoundState next)
         {
             next=Progress;
-            if(!actor||Ending||id>=Count||sites.Length!=(int)Count||answer<ReadOnly||answer>999)return false;
+            if(!actor||game.InCreation||Ending||id>=Count||sites.Length!=(int)Count||answer<ReadOnly||answer>999)return false;
             if(id==VisorLetter){
                 if(!actor.Car||actor.Car!=game.access[19]||!Progress.Done(PlateEnvelopes))return false;
             }else{
@@ -154,6 +156,7 @@ namespace Alder
             if(id==TallySlot&&Progress.CanUse(id))GetComponent<NightScore>()?.PlayMill();
         }
         public void Dismiss(){
+            CloseNeighbour();
             InJournal=false;PageId=returnTo=Count;Answer=Wheel=0;waiting=0;Response=null;
         }
         void Journal(){
@@ -218,6 +221,7 @@ namespace Alder
         public void OpenMap(){StreetMap=false;}
         public bool Handle(Keyboard k,bool focused){
             if(!game.Local)return false;
+            if(NeighbourInput(k,focused))return true;
             if(!Ending&&game.Local.Car==game.access[19]&&Progress.Done(PlateEnvelopes)&&!Progress.Done(VisorLetter)&&!Reading){
                 Open(VisorLetter);return true;
             }

@@ -35,7 +35,7 @@ namespace Alder
 
         public struct Ride : INetworkSerializable, IEquatable<Ride>
         {
-            public int code; // ±(scene index + 1), zero while on foot
+            public int code; // ±(scene index + 1), SpurWagon.FirstSeat + place, or zero on foot
             public Vector3 exit;
             public bool Equals(Ride other)=>code==other.code&&exit.Equals(other.exit);
             public void NetworkSerialize<T>(BufferSerializer<T> s) where T:IReaderWriter
@@ -82,6 +82,10 @@ namespace Alder
         public void Use(AccessPoint point,int side=1)
         {
             if(Incapacitated || !Local || !point || (Seated&&Car!=point))return;
+            if(game.wagon&&point==game.wagon.car){
+                TakeWagon(Seated?WagonSeat:side<0?0:1);
+                return;
+            }
             if(point.locked){game.Click(point,true);return;}
             if(!IsSpawned)Accept(point.index,side,Seated);
             else if(IsOwner)UseRpc(point.index,side,Seated);
@@ -90,6 +94,11 @@ namespace Alder
         void UseRpc(int index,int side,bool leaving) => Accept(index,side,leaving);
         void Accept(int index,int side,bool leaving)
         {
+            if(!game||game.InCreation)return;
+            if(index==SpurWagon.FirstSeat){
+                if(game&&game.wagon)game.wagon.Request(this,side,leaving);
+                return;
+            }
             if(Incapacitated||!game||index<0||index>=game.access.Length || (side!=1&&side!=-1))return;
             var p=game.access[index];
             if(!p || p.locked || leaving!=Seated)return;
@@ -130,6 +139,7 @@ namespace Alder
             int exitSide=0;
             if(now.code==0)
             {
+                WagonSeat=-1;
                 if(!Car)return;
                 exitSide=Math.Sign(Car.transform.InverseTransformPoint(now.exit).x);
                 float outYaw=Heading+90*exitSide;
@@ -138,12 +148,21 @@ namespace Alder
             }
             else
             {
-                int index=Mathf.Abs(now.code)-1;
-                if(index>=game.access.Length)return;
-                Car=game.access[index];Side=Math.Sign(now.code);
-                motor.enabled=false;transform.position=Car.Seat(Side);
+                if(now.code>=SpurWagon.FirstSeat){
+                    int seat=now.code-SpurWagon.FirstSeat;
+                    if(!game.wagon||seat>=5)return;
+                    WagonSeat=seat;
+                    Car=game.wagon.car;
+                    Side=SpurWagon.Door(seat);
+                }else{
+                    int index=Mathf.Abs(now.code)-1;
+                    if(index>=game.access.Length)return;
+                    WagonSeat=-1;
+                    Car=game.access[index];Side=Math.Sign(now.code);
+                }
+                motor.enabled=false;transform.position=SeatPosition;
                 motion=Vector2.zero;up=WaterDepth=grace=buffered=0;
-                grounded=true;SetAim(Heading,9);
+                grounded=true;SetAim(Heading,AboardWagon?3+Mathf.DeltaAngle(0,Car.transform.eulerAngles.x):9);
             }
             if(!immediate)
             {

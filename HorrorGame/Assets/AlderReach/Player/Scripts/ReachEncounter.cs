@@ -53,7 +53,7 @@ namespace Alder
         }
         internal bool InWorld(AlderGame value)=>game==value&&ready&&isActiveAndEnabled;
         public bool InHouse=>game&&game.presence&&game.presence.HouseAt(transform.position)!=null;
-        internal bool Protected=>Incapacitated||Recovering||WaterDepth>.47f||(Local?game.PausedForReading:!received||state.Value.reading);
+        internal bool Protected=>MovingWagon||Incapacitated||Recovering||WaterDepth>.47f||(Local?game.PausedForReading:!received||state.Value.reading);
         public bool Sheltered=>Protected||Seated;
     }
 }
