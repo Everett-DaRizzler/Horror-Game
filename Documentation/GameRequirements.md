@@ -15,6 +15,8 @@ Place the underground creatures in the environment before players arrive. Let th
 
 Use one jumper per player present at well entry. Show one jumper when playing alone. Leave visible splashes and water motion in place but keep splash sounds out of every chapter. See [Still Water](Development/StillWater.md).
 
+Underground, each creature hunts silently until it catches one player. At contact it screams, climbs into the rock and stays hidden for the rest of that descent. The victim returns to the party’s first unfinished regulator, including repairs made during the blackout. Working lamps light the surrounding stone while unpowered stretches stay dark. Make solid scenery block the walker. Seat the driver’s viewpoint slightly closer to the windshield and the centre of the car.
+
 ## 1. Core experience
 Create a highly suspenseful horror experience. The primary source of fear is anticipation, uncertainty, and the feeling that something is wrong—not constant jumpscares or nonstop combat. The game should be frightening even during quiet moments when no creature is visible.
 

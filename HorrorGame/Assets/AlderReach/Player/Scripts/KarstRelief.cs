@@ -10,8 +10,8 @@ namespace Alder
         {
             var root=art[zone];
             float z0=zone*Length;
-            var rock=new Cut(zone==4?20096:4608);
-            var fixtures=new Cut(34568);
+            var rock=new Cut(zone==4?20096:4608,fixtures:true);
+            var fixtures=new Cut(34568,fixtures:true);
             for(int j=0;j<4;j++){
                 yield return null;
                 float z=StationZ(zone,j);
@@ -44,7 +44,6 @@ namespace Alder
                 V(.43f-.063f*j,.184f,.46f-.047f*j),61+5.37f*j,8,.18f);
             fixtures.Pipe(Rust,cairn+.81f*Y,cairn+1.5f*Y,.026f);
             fixtures.Box(Guide,cairn+1.43f*Y,V(.15f,.095f,.084f));
-            Stop(root,cairn+.45f*Y,V(.68f,.87f,.69f));
 
             yield return null;
             Vapour(root,Path(z0+112)+Y*.93f,V(29,3.47f,66),zone==7?18:31);
@@ -126,7 +125,6 @@ namespace Alder
                 m.Pipe(Rust,axis+1.32f*X,axis+1.32f*X+.401f*(Cos(theta)*Y+Sin(theta)*Z),.02f,7);
             }
             m.Pipe(Oak,axis+1.32f*X-.401f*Z,axis+1.69f*X-.401f*Z,.059f);
-            Stop(root,basePoint,V(2.8f,1.85f,1.46f));
             var head=V(-1.16f,20.41f,1.64f);
             var prev=axis+Y*.415f;
             for(int i=1;i<=24;i++){

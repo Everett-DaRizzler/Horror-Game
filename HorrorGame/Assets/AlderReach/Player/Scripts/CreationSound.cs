@@ -12,17 +12,16 @@ namespace Alder
         void BeginSound(){
             if(!eye.enabled||beds)return;
             if(!drone){
-                AudioSource Voice(string name,bool local=true){
+                AudioSource Voice(string name){
                     var src=Node(transform,name,Vector3.zero).gameObject.AddComponent<AudioSource>();
-                    src.playOnAwake=false;src.spatialBlend=local?0:1;src.dopplerLevel=0;
-                    src.reverbZoneMix=1;src.minDistance=3;src.maxDistance=34;src.rolloffMode=AudioRolloffMode.Linear;
+                    src.playOnAwake=false;src.spatialBlend=0;src.dopplerLevel=0;
                     return src;
                 }
                 drone=Voice("Silt and pressure");mechanics=Voice("Latch");
-                call=Voice("Brood",false);
+                call=Voice("Brood / caught");call.priority=24;
                 // Retain existing cue IDs. 2 (water impact) and 6 (depth loop)
                 // have no voice, no clip and no fallback during chapter changes.
-                foreach(var id in new[]{0,1,3,4,5,7,8})banks[id]=Compose(id);
+                foreach(var id in new[]{0,1,3,4,5,8})banks[id]=Compose(id);
             }
             PrepareEcho();heardDeath=walker.Deaths;
             drone.clip=banks[5];drone.loop=true;
@@ -35,23 +34,14 @@ namespace Alder
         void Sound(int id){
             if(mechanics&&eye.enabled&&banks[id])mechanics.PlayOneShot(banks[id],id==4?.35f:.78f);
         }
-        void CallBelow(Vector3 p,int kind){
-            if(!call)return;
-            call.transform.position=p+Vector3.up;
-            call.pitch=kind==0?.79f:kind==1?.69f:.96f;
-            if(kind==0&&heel||kind==1&&arc){
-                if(!call.isPlaying)call.PlayOneShot(kind==0?heel:arc,.71f);
-            }else call.PlayOneShot(banks[kind==1?7:8],.87f);
-        }
         void Ambience(){
             if(!beds||!walker)return;
             drone.pitch=.81f+.032f*cave.Zone(walker.transform.position)+.02f*Sin(Now*.086f);
-            drone.volume=MoveTowards(drone.volume,Threatened?.51f:Busy?.162f:.29f,.4f*Time.deltaTime);
-
+            drone.volume=MoveTowards(drone.volume,Busy?.162f:.29f,.4f*Time.deltaTime);
         }
         AudioClip Compose(int kind){
             const int hz=24000;
-            float duration=kind switch{5=>14,4=>.26f,8=>1.12f,7=>1.45f,_=>2.65f};
+            float duration=kind switch{5=>14,4=>.26f,8=>1.12f,_=>2.65f};
             float[] a=new float[RoundToInt(duration*hz)];
             float damp=0,low=0;
             var dice=new System.Random(562+kind);
@@ -65,7 +55,6 @@ namespace Alder
                     3=>(.2f*Sin(2667*t)+.14f*Sin(3989*t)+damp)*Exp(-4*t),
                     4=>(.43f*ring+damp)*Exp(-38*t)+.46f*Sin(1470*t)*Exp(-26*t),
                     5=>.26f*Sin(2*PI*43*t)+.168f*Sin(2*PI*44*t)+.16f*Sin(2*PI*65*t+1.48f*Sin(t*.88f))+.031f*Sin(2*PI*959*t)*Pow(.5f+.5f*Sin(t*1.82f),8)+low,
-                    7=>.17f*(Sin(4231*t+41*Sin(t*39))+Sin(3671*t+59*Sin(t*29)))*Sin(t*12)+damp,
                     _=>.5f*Sin(t*482+Sin(t*88)*1.83f)*Sin(t*28)+damp*1.03f
                 };
                 float early=kind>=5?Min(1,14*t):Min(1,t*930);

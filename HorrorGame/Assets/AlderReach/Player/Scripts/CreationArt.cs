@@ -158,7 +158,11 @@ namespace Alder
                 pilot[n]=mark.GetComponent<Renderer>();
                 Indicators(t,i);
             }
-            signal=Lamp(below,Vector3.zero,new Color(1,.55f,.25f),29,4.6f);
+            // A single moving pool marks the next repair, leaving the other
+            // stations lit only by their status lenses and nearby fixtures.
+            signal=Lamp(below,Vector3.zero,new Color(1,.55f,.25f),286,6.6f);
+            signal.shapeRadius=.18f;
+            signal.GetComponent<HDAdditionalLightData>().volumetricDimmer=.11f;
         }
         void PanelLight(int next){
             for(int i=0;i<Locks;i++)pilot[i].sharedMaterial=finish[i==next?12:i<next?13:7];

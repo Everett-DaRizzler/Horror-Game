@@ -229,7 +229,7 @@ namespace Alder
             session=go.AddComponent<NetworkManager>();
             session.NetworkConfig=new NetworkConfig{
                 PlayerPrefab=player.gameObject,NetworkTransport=transport,TickRate=30,
-                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=17};
+                EnableSceneManagement=false,ConnectionApproval=true,ProtocolVersion=18};
             try{configure(transport);}
             catch(Exception)
             {

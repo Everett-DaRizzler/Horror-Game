@@ -20,6 +20,7 @@ This repository is the development home for a first-person psychological, surviv
 8. Do not add packages, paid assets, external services, MCP providers, or change the render pipeline without approval.
 9. Never commit, push, publish, or change remote Git settings unless explicitly asked.
 10. Report validation honestly. Distinguish tested, partially tested, and untested behavior.
+11. As work progresses, remove verified obsolete game-only files and temporary builds, captures and test copies. Preserve unique source art, authoring tools, active project files, Unity metadata and user changes. Check references, including runtime resource loads, before retiring an asset. Avoid distributing duplicate packages unless requested, since the group uses Git.
 
 ## Specialist agents
 Project-scoped custom agent definitions are in `.codex/agents/`.

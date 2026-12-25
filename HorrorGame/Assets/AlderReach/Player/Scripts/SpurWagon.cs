@@ -24,8 +24,10 @@ namespace Alder
         static readonly string[] seatName={"Drive","Front passenger","Rear left","Rear centre","Rear right"};
         internal static int Door(int seat)=>seat==0||seat==2?-1:1;
         internal Vector3 Seat(int seat)=>car.transform.TransformPoint(places[seat]);
+        // Lean in and forward over the wheel. Keep the road-aligned gaze,
+        // original cushion anchors and steering grip for every occupant.
         internal Vector3 DriverEye(float bob)=>car.transform.TransformPoint(
-            new Vector3(WheelHub.x,places[0].y+1.692f+bob,places[0].z+.124f));
+            new Vector3(WheelHub.x+.15f,places[0].y+1.692f+bob,places[0].z+.264f));
         internal AccessPoint car;
         AlderGame game;
         int round=-1;

@@ -8,6 +8,33 @@ namespace Alder
 {
     public sealed partial class Karst
     {
+        // The rock wall and the crawlway are generated in separate batches.
+        // Keep the wall behind each bend, even if the rest of the gallery
+        // curves across it. The same points feed the art and solid hulls.
+        static readonly List<Vector3>[] openings=SurveyOpenings();
+        static List<Vector3>[] SurveyOpenings(){
+            // Two refuges share the west wall of Storm Overflow.
+            var banks=new List<Vector3>[Zones*2];
+            for(int i=0;i<banks.Length;i++)banks[i]=new List<Vector3>(2);
+            foreach(var (zone,metres,side,_) in CreationPassage.refuges)
+                banks[zone*2+(side>0?1:0)].Add(Path(zone*Length+metres));
+            return banks;
+        }
+        static Vector3 BesideOpening(Vector3 point,int side){
+            foreach(var centre in openings[Sector(point.z)*2+(side>0?1:0)]){
+                float along=(point.z-centre.z)*side;
+                if(along< -3.6f||along>6.6f)continue;
+                float h=point.y-centre.y;
+                if(h<.12f||h>5.9f)continue;
+                float reach=side*(point.x-centre.x);
+                float recess=Max(0,DenDepth+3.68f-reach);
+                float weight=Blend(-3.6f,-1.9f,along)*(1-Blend(4.95f,6.6f,along))
+                    *Blend(.12f,1.23f,h)*(1-Blend(3.78f,5.9f,h));
+                point.x+=side*weight*recess;
+            }
+            return point;
+        }
+
         readonly List<(MeshRenderer draw,float z)> beds=new List<(MeshRenderer,float)>();
         // Every shelf follows the same sloping bedding and is cut by a second
         // family of steeper joints. The bituminous seams are recessed, so the
@@ -20,6 +47,7 @@ namespace Alder
             float bite=.5f+.42f*Sin(seed);
             int cols=Clamp(CeilToInt(half*2.6f),5,10);
             int start=c.points.Count;
+            bool reachable=false;
             for(int i=0;i<=cols;i++){
                 float v=i/(float)cols;
                 float length=half*(v*2-1);
@@ -28,8 +56,6 @@ namespace Alder
                 float turn=i==0||i==cols?.334f+.21f*flaw:1-.356f*Max(0,1-Abs(v-bite)*6);
                 float width=depth*turn*(1+.16f*flaw+.08f*Cos(seed*15+i*3.18f));
                 float warp=.128f*flaw+.156f*Cos(v*5.83f+seed);
-                float floor=Level(p.z+length);
-                float off=Centre(p.z+length);
                 int region=Sector(p.z);
                 float span=region==9?4.16f:3.03f;
                 if(region==3&&sign>0&&ByPump(p.z+length-region*Length,2.71f))span=4.85f;
@@ -47,13 +73,16 @@ namespace Alder
                     Vector3 point=p+V(sign*x,y,line);
                     // Keep exposed joints behind the playable shoulders where
                     // a sharp bend cuts obliquely across a split stone.
-                    if(point.y<floor+3.91f){
+                    float above=point.y-Level(point.z);
+                    reachable|=above<5;
+                    if(above<3.91f){
+                        float off=Centre(point.z);
                         point.x=off+sign*Max(span,sign*(point.x-off));
                     }
                     // Length and height cancel on the underside if projected
                     // onto one plane. Unroll around the fracture instead. Row 2
                     // stays registered even when the shelf grows several metres.
-                    int b=c.Add(point,line*.36f+seed*.167f,0);
+                    int b=c.Add(BesideOpening(point,sign),line*.36f+seed*.167f,0);
                     if(j==0||i==0)continue;
                     var paint=j==1&&flaw>.26f?Scour:j==4&&Sin(seed*7+i*1.5f)>.89f?Flowstone:k;
                     if(sign>0)c.Quad(paint,b-rows-1,b-1,b,b-rows);
@@ -89,6 +118,7 @@ namespace Alder
                 if(sign>0)c.Quad(Bedrock,a,a+rows-1,a+2*rows-1,a+rows);
                 else c.Quad(Bedrock,a,a+rows,a+2*rows-1,a+rows-1);
             }
+            if(reachable)c.Block(start);
         }
 
         static bool ByPump(float t,float radius)=>
@@ -248,19 +278,13 @@ namespace Alder
                                 float a=R(-.74f,.74f);
                                 var lip=UnderLip(rock,anchor,length,a,.88f+.035f*Sin(i));
                                 if(lip.y<baseP.y+2.1f)continue;
+                                int tip=rock.points.Count;
                                 Dripstone(rock,lip,R(.042f,.19f),R(.196f,1.032f),i*1.27f+t);
+                                if(lip.y<baseP.y+5)rock.Block(tip);
                             }
                         }
                         low+=h*R(.747f,1.082f);
                     }
-                    var hook=baseP-sign*X*depth*.37f;
-                    // Keep the middle 5.6 metres clear for the regulator, lairs
-                    // and independent landing checks, including in the narrows.
-                    float wallDepth=depth*.84f;
-                    float clearance=span?2.74f:2.93f;
-                    float away=Max(Centre(z-1.34f)*sign,Centre(z+1.34f)*sign);
-                    hook.x=sign*Max(hook.x*sign,away+clearance+.5f*wallDepth);
-                    Stop(root,hook+Y*(span?0:1.14f),V(wallDepth,span?4.08f:3.31f,2.74f));
                     if(span)continue;
                     float broken=R(.58f,1.48f);
                     for(int j=0;j<12;j++){
@@ -273,8 +297,19 @@ namespace Alder
                         var p=Path(zz,x)+Y*(Foot(zz,x)-size*.177f);
                         var kind=j%4==0?Flowstone:tint;
                         var half=V(size,size*R(.54f,1.31f),size*R(.72f,1.31f));
+                        int first=rock.points.Count;
                         if(j<4)Talus(rock,kind,p,half,R(1,327),dip);
                         else rock.Chip(kind,p,half,R(1,329),7,dip*.43f+.32f*Cos(j*9),true);
+                        // On a bend, the long axis of a spall can project well
+                        // past its foot. Keep both the art and its collider
+                        // clear of the main aisle and the hunters' den doors.
+                        for(int i=first;i<rock.points.Count;i++){
+                            var vertex=rock.points[i];
+                            float off=Centre(vertex.z);
+                            vertex.x=off+sign*Max(2.55f,sign*(vertex.x-off));
+                            rock.points[i]=BesideOpening(vertex,sign);
+                        }
+                        if(half.y>=.13f)rock.Block(first,kind);
                     }
                 }
                 foreach(var step in jointSet.Place(rock,z0+lower,z0+upper))yield return step;

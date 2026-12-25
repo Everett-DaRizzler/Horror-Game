@@ -112,11 +112,58 @@ namespace Alder
             if((to-here).sqrMagnitude<.0000001f)return;
             Face(r,here+(to-here)*40,dt);
             r.state.feet=to;
+            // Remember the outbound bends rather than trying to navigate a
+            // straight line through a baffle when the victim goes down.
+            if(r.state.mode!=Warn&&r.state.mode!=Chase)return;
+            var trail=r.trail;
+            if(trail.Count==0){trail.Add(r.home);trail.Add(r.door);}
+            if((trail[trail.Count-1]-to).sqrMagnitude<.09f)return;
+            for(int i=1;i<trail.Count-1;i++){
+                if((trail[i]-to).sqrMagnitude>=.09f)continue;
+                trail.RemoveRange(i+1,trail.Count-i-1);
+                return;
+            }
+            trail.Add(to);
+        }
+        static void Withdraw(Resident r,float now,float age,float dt)
+        {
+            ref var h=ref r.state;
+            if(h.mode==Scale){
+                // Pull over the shelf, flatten out and crawl round the bend.
+                float run=.79f*Ease(.35f,1.28f,age)+4.36f*Ease(1.02f,2.91f,age);
+                h.feet=r.home+Karst.Cleft(r.side,run,out h.yaw)+
+                    Vector3.up*(Karst.Lip*Ease(.29f,1.23f,age));
+                if(age>=2.91f)Behaviour(r,Gone,now);
+                return;
+            }
+            // A brief hold lets the caught player see the strike before the
+            // turn. Consume a distance budget, including on slow hosts.
+            if(age<.39f)return;
+            var trail=r.trail;
+            var start=h.feet;
+            float remaining=dt*5.72f*Ease(.39f,.74f,age);
+            while(remaining>0&&trail.Count>0){
+                int i=trail.Count-1;
+                var goal=trail[i];
+                float length=Vector3.Distance(goal,h.feet);
+                if(length>remaining){
+                    h.feet=Vector3.MoveTowards(h.feet,goal,remaining);
+                    break;
+                }
+                h.feet=goal;
+                remaining-=length;trail.RemoveAt(i);
+            }
+            if(trail.Count>1)Face(r,start+(h.feet-start)*40,dt);
+            else h.yaw=MoveTowardsAngle(h.yaw,r.side*90,dt*370);
+            if(trail.Count==0&&Abs(DeltaAngle(h.yaw,r.side*90))<.1f)
+                Behaviour(r,Scale,now);
         }
         void AdvanceHunt(Resident r,float now,float dt)
         {
             ref var h=ref r.state;
+            if(h.mode==Gone)return;
             float age=now-h.since;
+            if(h.mode==Flee||h.mode==Scale){Withdraw(r,now,age,dt);return;}
             if(h.mode==Rest){
                 if(now<r.cooldown||now<r.scan)return;
                 r.scan=now+.137f;
@@ -173,7 +220,10 @@ namespace Alder
                 if(age<.34f||(goal-h.feet).sqrMagnitude>(reach+.14f)*(reach+.14f))return;
                 if(!ClearStep(h.feet,goal,1.27f)||!CanSee(r,target)||target.Protected)return;
                 if(target.CaughtBelow((byte)r.kind)){
-                    r.cooldown=now+19;Behaviour(r,Search,now);
+                    // The catch is permanent for this round. Never enter
+                    // Search, select a second victim or re-arm the shelter.
+                    if(r.trail.Count==0){r.trail.Add(r.home);r.trail.Add(r.door);}
+                    Behaviour(r,Flee,now,target);
                 }
                 return;
             }
@@ -203,6 +253,7 @@ namespace Alder
                 if((h.feet-r.home).sqrMagnitude<.00001f){
                     Face(r,r.door,dt);
                     if(Abs(DeltaAngle(h.yaw,-90*r.side))>1)return;
+                    r.trail.Clear();
                     Behaviour(r,Rest,now);r.cooldown=Max(r.cooldown,now+9);
                 }
             }

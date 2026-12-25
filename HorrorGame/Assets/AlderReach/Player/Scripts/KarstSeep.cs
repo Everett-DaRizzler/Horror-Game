@@ -186,7 +186,7 @@ namespace Alder
             public float phase,power;
             public Vector3 position;
         }
-        void Glow(Transform root,Vector3 origin,Color tint,float lumens,float radius,float phase=-1,bool shaft=false)
+        void Glow(Transform root,Vector3 origin,Color tint,float power,float radius,float phase=-1,bool shaft=false,bool fixture=false)
         {
             var bone=Child(root,shaft?"Shaft light":"Inspection pool");
             bone.localPosition=origin;
@@ -194,11 +194,13 @@ namespace Alder
             lamp.type=shaft?LightType.Spot:LightType.Point;
             if(shaft){bone.localRotation=Quaternion.Euler(90,0,0);lamp.spotAngle=21;lamp.innerSpotAngle=14;}
             lamp.color=tint;lamp.range=radius;lamp.shadows=LightShadows.None;
-            lamp.lightUnit=LightUnit.Lumen;lamp.intensity=lumens;
+            lamp.lightUnit=LightUnit.Candela;lamp.intensity=power;
             var hd=bone.gameObject.AddComponent<HDAdditionalLightData>();
-            hd.affectSpecular=true;hd.volumetricDimmer=shaft?.31f:.32f;
-            lamp.shapeRadius=shaft?.64f:.217f;
-            lamps.Add(new Filament{bulb=lamp,position=origin,power=lumens,phase=phase});
+            // Let working lamps light the rock without turning the mist into
+            // a bright veil. Keep the scattered shaft and mineral light separate.
+            hd.affectSpecular=true;hd.volumetricDimmer=fixture?.15f:shaft?.31f:.32f;
+            lamp.shapeRadius=fixture?.31f:shaft?.64f:.217f;
+            lamps.Add(new Filament{bulb=lamp,position=origin,power=power,phase=phase});
         }
         static void Vapour(Transform root,Vector3 origin,Vector3 size,float density)
         {
@@ -232,8 +234,7 @@ namespace Alder
             // Most of the feeder cable has failed. Only the landing lamps
             // and a few maintenance pools survive between the amber pilots.
             if(!dark)Glow(root,core-.09f*Y,cool?new Color(.53f,.71f,.78f):new Color(1,.532f,.217f),
-                span?1610:cool?1370:1783,span?11.31f:10.47f,unsteady?1+Repeat(foot.z*.417f,17):-1);
-            Stop(root,foot+1.13f*Y,V(.125f,2.5f,.125f));
+                span?4230:cool?3700:4810,span?13.75f:13,unsteady?1+Repeat(foot.z*.417f,17):-1,fixture:true);
         }
     }
 }

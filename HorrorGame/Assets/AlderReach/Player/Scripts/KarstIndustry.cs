@@ -24,6 +24,7 @@ namespace Alder
                     m.Box(Coal,a-.031f*Y,V(.28f,.041f,.167f),yaw);
                 }
                 if(j%9!=0)continue;
+                if(j==117)p=Path(z+114); // Clear the return bend in the west wall.
                 foreach(int sign in new[]{-1,1}){
                     var jamb=p+sign*X*(j==36&&sign<0?3.37f:2.91f);
                     m.Box(Oak,jamb+Y*1.94f,V(.23f,5.4f,.23f));
@@ -42,7 +43,6 @@ namespace Alder
                     var strap=p+Y*4.56f+X*sign*(2.78f+.05f*Sin(j));
                     m.Box(Rust,strap,V(.12f,.32f,.349f));
                     m.Pipe(Steel,strap-Z*.17f,strap-Z*.211f,.035f,6);
-                    Stop(root,jamb+Y*1.98f,V(.23f,5.29f,.23f));
                 }
                 m.Box(Oak,p+Y*4.56f,V(7.43f,.29f,.31f));
                 // Hairline seasoning splits taper to nothing in the grain.
@@ -71,7 +71,6 @@ namespace Alder
                     }
                 }
                 for(int n=0;n<12;n++)m.Nodule(Scree,centre+V(.22f*(n%3-1),1.264f+.093f*Sin(11*n),.44f*(n/3-1.5f)),V(.21f,.19f,.264f),n,6);
-                Stop(root,centre+.71f*Y,V(1.19f,1.28f,1.93f));
             }
         }
 
@@ -87,7 +86,6 @@ namespace Alder
                 foreach(int sign in new[]{-1,1}){
                     var foot=p+sign*X*3.36f;
                     m.Pipe(Oak,foot-Y*.6f,foot+Y*y,.156f,9);
-                    Stop(root,foot+Y*y*.5f,V(.31f,y,.31f));
                     m.Beam(Steel,foot+Y*(y-1.8f),foot+Y*y-X*1.63f*sign,.18f,.15f);
                     if(i%3==0&&sign==1)continue;
                     var top=foot+Y*(y-.64f)-sign*X*(i%3==0?3.36f:.74f);
@@ -132,11 +130,13 @@ namespace Alder
 
         System.Collections.IEnumerable Sumps(Cut m,Transform root,float z)
         {
+            // The feed drops below the broken bed before it reaches the den.
+            Vector3 Feed(float t)=>Path(z+t,-3.52f)+Y*(t>=115&&t<=123?.58f:1.56f);
             for(int j=0;j<40;j++){
                 if((j&3)==0)yield return null;
                 float t=3+j*4;
-                var a=Path(z+t,-3.52f)+Y*1.56f;
-                var b=Path(z+t+4,-3.52f)+Y*1.56f;
+                var a=Feed(t);
+                var b=Feed(t+4);
                 if(j==17){
                     m.Pipe(Rust,a,b-Y*2.43f,.42f,16,-1,false);
                     m.Ring(Steel,b-2.43f*Y,Z+.6f*Y,.437f,.048f);
@@ -146,7 +146,6 @@ namespace Alder
                 m.Pipe(Rust,a,b,.42f,16,-1,false);
                 Flange(m,a,.42f);
                 if(j%6==0)Valve(m,a+.32f*X,X);
-                Stop(root,(a+b)*.5f,V(.82f,.78f,4));
                 if(j%3==0){
                     m.Box(Concrete,a-1.23f*Y,V(.98f,1.42f,.63f));
                     m.Box(Steel,a-.48f*Y,V(1.13f,.16f,.49f));
@@ -225,7 +224,6 @@ namespace Alder
                 m.Pipe(Steel,hub+Z*1.19f,outlet,.306f,16);
                 m.Pipe(Rust,outlet,outlet+X*2.43f,.266f,15);
                 m.Pipe(Rust,outlet+X*2.43f,outlet+X*2.43f-Y*1.91f,.266f,15);
-                Stop(root,hub-Y*.43f,V(1.78f,2.23f,3.16f));
             }
             Vapour(root,Path(z+81)+Y*.46f,V(10,2.84f,17),19);
         }
@@ -258,7 +256,6 @@ namespace Alder
                 int sign=h%2==0?1:-1;
                 var box=p+X*3.26f*sign+Y*1.48f;
                 m.Box(Steel,box,V(.92f,3.14f,1.83f));
-                Stop(root,box,V(.95f,3.14f,1.83f));
                 for(int k=0;k<6;k++){
                     var row=box+Y*((k-2.5f)*.346f)-X*sign*.478f;
                     m.Box(Coal,row,V(.087f,.273f,1.59f));

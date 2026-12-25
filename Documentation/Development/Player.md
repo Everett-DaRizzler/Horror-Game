@@ -6,6 +6,8 @@ Read the orange search notice at the shelter and the list at the checkout across
 
 In the three-house search use **H** to reopen evidence and **M → Tab** for the street directory. Decide together before jumping into the well. It takes everyone below for at least one hour of the same session. **J** and **M** open the underground records and route. The [chapter guide](Creation.md) explains the controls.
 
+Watch for motion near the rock openings. Underground hunters are silent until the catch. Each takes one victim, screams and climbs away. Other hunters can still attack. You wake up at the first regulator your group still needs to fix, or at the outfall after all 40 repairs.
+
 From the start, take **key 06** from the FLEET rack above the three gauges in the mill office. Anyone can collect it for the group. The driver enters the amber wagon at its front left door with **E**. Steer with **A/D**, accelerate with **W**, slow or reverse with **S** and brake with **Space**. Use **E** to park, then **E** to get out. There are three bench places behind the two front seats. If the driver leaves, a seated passenger can use **R** to take the wheel once the wagon has stopped.
 
 While driving forward, stop moving the mouse to let the view settle straight ahead. Look around freely when parked or reversing. The twin road lamps take over from the driver’s flashlight. Leaving the wheel restores its previous switch setting.
@@ -65,12 +67,7 @@ Both clients use the same storm and share the player's depth through four bits i
 
 ## Set up co-op
 
-[Still Water](StillWater.md) uses **protocol 17**. Each guest who already has Fault Line (protocol 16) should back up local edits, exit Play mode and choose **Assets → Import Package → Custom Package**. Select **Alder Reach - Still Water.unitypackage**, import every item and wait for compilation to finish. Keep the original scene and Unity project link. Everyone needs matching code.
-
-For an older distribution, reach the protocol 13 project first, import **Alder Reach - The Creation.unitypackage** followed by **Alder Reach - Pale Echoes.unitypackage** then **Alder Reach - Fault Line.unitypackage** and finally **Alder Reach - Still Water.unitypackage**. The Creation includes the flare respawn fix.
-
-- **Existing co-op project** — Back up local edits and exit Play mode. Choose **Assets → Import Package → Custom Package** and select **Alder Reach - Downpour.unitypackage**. If Unity asks, install or upgrade Multiplayer Services 2.5.1. Import all listed items. This cumulative update keeps the scene already on that computer.
-- **New player** — Extract **Alder Reach - Red Signal - Full Unity Project.zip** into a new folder. In Unity Hub, choose **Projects → Add → Add project from disk** and select the extracted `HorrorGame` folder. Then apply Downpour, The Creation, Pale Echoes, Fault Line and Still Water in order before joining anyone.
+This version uses **protocol 18**. The host and all guests need the same revision of the repository. Exit Play mode, preserve any local edits and pull the latest published game changes. New players should clone the repository and open its `HorrorGame` subfolder in Unity Hub. Older update packages end at protocol 17.
 
 Open the project in **Unity 6000.7.0f1** with internet access for package downloads. Keep the existing Unity project link. Wait for compilation, choose **Alder Reach → Open the valley**, press Play and click the Game view.
 
@@ -89,7 +86,7 @@ Hosting or joining online starts anonymous Unity Authentication automatically. U
 1. The host presses **F2 → Local network (N) → Host LAN (H)**.
 2. Guests press **F2 → Local network (N)**, click the address field or press **Tab**, then enter the host's local IPv4 address. Choose **Join LAN** or press **Enter**. The default `127.0.0.1` only reaches the same computer.
 
-Both modes require Still Water on all computers (protocol 17). LAN uses direct UDP on port 7777. Use a trusted local network. LAN has no transport encryption and requires no Relay connection or service sign-in.
+LAN uses direct UDP on port 7777. Use a trusted local network. LAN has no transport encryption and requires no Relay connection or service sign-in.
 
 ## During either session
 

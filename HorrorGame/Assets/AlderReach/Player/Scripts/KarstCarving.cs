@@ -103,15 +103,36 @@ namespace Alder
         {
             public readonly List<Vector3> points;
             public readonly List<Vector2> uv;
-            public Cut(int capacity=256){
+            readonly bool fixtures;
+            public Cut(int capacity=256,bool fixtures=false){
                 points=new List<Vector3>(capacity);
                 uv=new List<Vector2>(capacity);
+                this.fixtures=fixtures;
             }
             public readonly List<int>[] groups=new List<int>[(int)FinishType.Count];
+            // Compact the actual faces of each substantial shape into a single
+            // static hull per batch. Ignore gravel, loose wires and tiny fittings.
+            public readonly List<Vector3> barriers=new List<Vector3>();
+            public readonly List<int> faces=new List<int>();
+            public void Block(int start,FinishType material=FinishType.Count)
+            {
+                // Called immediately after a complete, self-contained shape.
+                // Its indices are the tail of each material's triangle list.
+                int shift=barriers.Count-start;
+                for(int i=start;i<points.Count;i++)barriers.Add(points[i]);
+                void Copy(List<int> indices){
+                    if(indices==null)return;
+                    int first=indices.Count;
+                    while(first>=3&&indices[first-3]>=start)first-=3;
+                    for(int i=first;i<indices.Count;i++)faces.Add(indices[i]+shift);
+                }
+                if(material==FinishType.Count)foreach(var group in groups)Copy(group);
+                else Copy(groups[(int)material]);
+            }
             // Cast uploads static geometry immediately. Recycle its staging
             // lists instead of allocating a fresh index buffer for every bed.
             public void Clear(){
-                points.Clear();uv.Clear();
+                points.Clear();uv.Clear();barriers.Clear();faces.Clear();
                 foreach(var indices in groups)indices?.Clear();
             }
             public int Add(Vector3 p,float u,float v)
@@ -136,6 +157,7 @@ namespace Alder
             }
             public void Box(FinishType k,Vector3 p,Vector3 span,Quaternion q=default)
             {
+                int start=points.Count;
                 if(q.Equals(default(Quaternion)))q=Quaternion.identity;
                 var x=q*X*span.x*.5f;var y=q*Y*span.y*.5f;var z=q*Z*span.z*.5f;
                 void Slab(Vector3 n,Vector3 a,Vector3 b)
@@ -153,6 +175,10 @@ namespace Alder
                     }else Face(k,f-a-b,f+a-b,f+a+b,f-a+b);
                 }
                 Slab(x,y,z);Slab(-x,z,y);Slab(y,z,x);Slab(-y,x,z);Slab(z,x,y);Slab(-z,y,x);
+                // Include the curved outfall ribs. Leave low sleepers and
+                // narrow gauge rails on the smooth surveyed walking surface.
+                if(fixtures&&(span.y>=.15f||span.z>=.35f&&(
+                    span.x>=.1f&&span.y>=.1f||span.x>=.35f&&span.y>=.08f)))Block(start,k);
             }
             public void Beam(FinishType k,Vector3 p,Vector3 end,float w,float h)
             {
@@ -167,6 +193,7 @@ namespace Alder
                 var axis=end-p;
                 float d=axis.magnitude;if(d<.00001f)return;
                 if(r2<0)r2=r;
+                int start=points.Count;
                 var n=axis/d;
                 var u=Vector3.Cross(n,Abs(n.y)>.87f?X:Y).normalized;
                 var v=Vector3.Cross(n,u);
@@ -177,7 +204,6 @@ namespace Alder
                     Add(end+r2*dir,a*r,.8f*d);
                     if(j>0)Quad(k,b-2,b,b+1,b-1);
                 }
-                if(!caps)return;
                 void Cap(Vector3 c,Vector3 second,float radius)
                 {
                     int center=Add(c,.5f,.5f);
@@ -188,7 +214,8 @@ namespace Alder
                         if(j>0)Tri(k,center,i-1,i);
                     }
                 }
-                Cap(p,-v,r);Cap(end,v,r2);
+                if(caps){Cap(p,-v,r);Cap(end,v,r2);}
+                if(fixtures&&Max(r,r2)>=.045f)Block(start,k);
             }
             public void Ring(FinishType k,Vector3 p,Vector3 axis,float r,float thickness,int sides=18)
             {
@@ -246,6 +273,7 @@ namespace Alder
                     Add(points[count],distance+seed,points[count].y*.45f);
                     Add(points[count+1],distance+seed,points[count+1].y*.45f);
                 }
+                if(fixtures&&half.y>=.13f)Block(count,k);
             }
 
             // Soft forms reserved for organic tissues and rounded concretions.
@@ -272,6 +300,7 @@ namespace Alder
                     Tri(k,start,start+i,start+i-1);
                     Tri(k,top,top+i-1,top+i);
                 }
+                if(fixtures&&extent.y>=.12f)Block(start,k);
             }
         }
 
@@ -305,6 +334,17 @@ namespace Alder
         // Keep the mesh offscreen until all native upload steps are done.
         System.Collections.IEnumerable Bake(Transform group,Cut cut,string name,float band=float.NaN)
         {
+            if(cut.faces.Count>0){
+                // A host's art may be culled while a distant guest is still
+                // walking here. Keep collision independent of draw distance.
+                var mesh=new Mesh{name=name+" / collision",hideFlags=HideFlags.DontSave};
+                owned.Add(mesh);
+                if(cut.barriers.Count>65534)mesh.indexFormat=IndexFormat.UInt32;
+                mesh.SetVertices(cut.barriers);
+                mesh.SetTriangles(cut.faces,0);
+                yield return null;
+                physical[group].gameObject.AddComponent<MeshCollider>().sharedMesh=mesh;
+            }
             yield return null;
             var geo=Upload(cut,name,false,out var materials);
             yield return null;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 using static UnityEngine.Mathf;
@@ -33,9 +34,10 @@ namespace Alder
     public sealed partial class CreationPassage
     {
         const byte Rest=0,Listen=1,Watch=2,Warn=3,Chase=4,Search=5,Return=6,Climb=7;
+        const byte Flee=8,Scale=9,Gone=10;
         // The same survival rules apply to everyone.
         // Kind 0 hears running, 1 follows a torch, 2 responds to motion.
-        static readonly (int zone,int metres,int side,int kind)[] refuges={
+        internal static readonly (int zone,int metres,int side,int kind)[] refuges={
             (0,49,1,1), (1,120,-1,0), (2,43,1,2), (2,130,-1,1),
             (3,122,-1,0), (4,51,-1,1), (5,125,1,2), (6,50,1,0),
             (6,135,-1,1), (7,49,-1,2), (8,122,1,1), (9,52,-1,0), (9,126,-1,2)
@@ -43,8 +45,9 @@ namespace Alder
         sealed class Resident
         {
             internal int zone,kind,side;
-            internal float metre,scan,cooldown,send,sighted,voice,lit,speed;
+            internal float metre,scan,cooldown,send,sighted,lit,speed;
             internal Vector3 home,door;
+            internal readonly List<Vector3> trail=new List<Vector3>();
             internal CaveHunt state,drawn;
             internal bool posed,sampled;
             internal float travelled,nextPose,reach,tuck,foldStart;
@@ -73,7 +76,7 @@ namespace Alder
             for(int i=0;i<colony.Length;i++){
                 var (zone,m,side,kind)=refuges[i];
                 var r=colony[i]=new Resident{zone=zone,metre=m,side=side,kind=kind};
-                r.home=cave.At(zone,m/Karst.Length,1.86f*side);
+                r.home=cave.At(zone,m/Karst.Length,Karst.DenDepth*side);
                 r.door=cave.At(zone,m/Karst.Length);
                 r.state=new CaveHunt{feet=r.home,yaw=-side*90,mode=Rest,since=Now,grip=kind==2?1:0};
                 r.drawn=r.state;
@@ -81,10 +84,8 @@ namespace Alder
                 r.screen=cave.Blind(zone,m,side,kind);
                 var cradle=Node(below,kinds[kind]+" / "+(zone+1)+"."+m,Vector3.zero);
                 r.rig=Mold(kinds[kind],kind,cradle);
-                if(kind==2){
-                    r.skeleton=r.rig.GetComponentsInChildren<Transform>(true);
-                    r.folded=new Quaternion[r.skeleton.Length];
-                }
+                r.skeleton=r.rig.GetComponentsInChildren<Transform>(true);
+                r.folded=new Quaternion[r.skeleton.Length];
                 r.key=BroodLamp(cradle,new Color(.847f,.911f,.988f));
                 r.rim=BroodLamp(cradle,new Color(.69f,.81f,.96f));
                 // Position every rig during the chapter build. Encounter logic
@@ -130,6 +131,11 @@ namespace Alder
                 if(r.state.victim==local&&!walker.Protected&&(r.state.mode==Warn||r.state.mode==Chase)){
                     Threatened=true;beast=r.kind;
                 }
+                // Only observers crossing a live, confirmed catch hear it in
+                // the world. The victim has a local, recovery-driven cue.
+                if(eye.enabled&&r.sampled&&r.drawn.mode!=Flee&&r.state.mode==Flee&&
+                    r.state.victim!=local&&now-r.state.since<.82f)
+                    HearWitness(r.state.feet,r.kind);
                 if(eye.enabled)ShowHunter(r,now,dt,host);
             }
             HearCatch();

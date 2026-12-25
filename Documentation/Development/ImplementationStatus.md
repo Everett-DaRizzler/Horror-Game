@@ -8,7 +8,15 @@ The Alder Reach environment is available in Unity. See [Alder Reach](AlderReach.
 
 ## The Creation
 
-[Chapter 1.5](Creation.md) adds a route through three homes, an optional well descent with a shared return, and the five-seat mill wagon. Use The Creation, [Pale Echoes](PaleEchoes.md), [Fault Line](FaultLine.md) and [Still Water](StillWater.md) in order on every computer for protocol 17. This opens the well and the mill office key route immediately. See the [player guide](Player.md) for setup.
+[Chapter 1.5](Creation.md) adds a route through three homes, an optional well descent with a shared return, and the five-seat mill wagon. The group uses matching Git revisions. See the [player guide](Player.md) for setup. The older packages through [Still Water](StillWater.md) cover protocol 17.
+
+### Silent cave hunters • Protocol 18
+
+The host runs 13 hunters. A confirmed catch ends that hunter’s pursuit for the whole group. It retraces its path, climbs through a fracture in the wall and stays hidden until a new round. Only the victim receives the local attack sound. Nearby observers hear the same creature at the catch site. The normal cave ambience stays steady during pursuit. Surface hunts retain their previous behaviour.
+
+Working lamps illuminate a wider area without powering dead fixtures. Streamed rock shelves, boulders and equipment provide static collision surfaces even as a host leaves a guest’s gallery. Small gravel, wires and low sleepers remain decorative. The driver’s camera sits about 15 cm closer to the centre and 14 cm farther forward. The steering, passengers and physical seat anchors are unchanged.
+
+Unity Editor checks covered the 13 hunters, 40 regulators plus the outfall in all five player positions, and all four broken crossings at three time steps. A five-player local loopback test included simultaneous hunts, a nearby witness, a repair during the blackout and a late join after a hunter withdrew. It used scripted input and advanced the shared repair count. Separate computers and live Relay remain untested for this revision.
 
 ## Flare respawn
 

@@ -27,6 +27,7 @@ namespace Alder
         readonly NetworkVariable<byte> startSlot=new NetworkVariable<byte>();
         float returnBy;
         bool returned=true;
+        int returnPanel=-1;
         public int Deaths {get;private set;}
         float AgeOfHit=>game.inquiry.Clock-returnBy+DownTime;
         public bool Incapacitated=>returnBy>0&&game&&game.inquiry&&game.inquiry.Clock<returnBy;
@@ -55,6 +56,7 @@ namespace Alder
         void OnRecovery(Catch previous,Catch hit)=>ApplyCatch(hit,false);
         void ApplyCatch(Catch hit,bool snapshot){
             returnBy=hit.end;
+            returnPanel=-1;
             Attacker=hit.kind;
             if(!Incapacitated){
                 // An owner may resume after the whole fade has elapsed.
@@ -76,9 +78,17 @@ namespace Alder
             }
         }
         void UpdateRecovery(){
-            if(returned||AgeOfHit<ReturnAt)return;
-            returned=true;
-            ReturnToStart();
+            if((returned&&returnPanel<0)||AgeOfHit<ReturnAt)return;
+            // A teammate can finish another repair between the blackout warp
+            // and the first controllable frame. Follow progress only during
+            // this recovery, never pull a living player down the gallery.
+            var chapter=game.passage?game.passage.State:default;
+            int next=chapter.phase==2?chapter.solved:-1;
+            if(!returned||(next>=0&&next!=returnPanel)){
+                returned=true;
+                ReturnToStart();
+            }
+            returnPanel=Incapacitated?next:-1;
         }
         internal void ReturnToStart(){
             int slot=IsSpawned?startSlot.Value:0;

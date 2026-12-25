@@ -98,6 +98,7 @@ namespace Alder
                         float off=inner+f*(.93f*ledge+.596f*Cos(joint*1.28f)+.64f*seam+1.55f*cut);
                         yp+=f*.143f*Sin(j*27.31f+.68f*z);
                         var p=V(x+sign*Max(3.87f,off),yp,z);
+                        if(t>0&&t<1)p=BesideOpening(p,sign);
                         Stitch(p,Bedrock,j,.382f*yp,.32f*z+sign*.109f*yp);
                     }
                 }
@@ -179,6 +180,7 @@ namespace Alder
                 Stop(root,cheek,V(6.2f,5.4f,1.02f));
                 var jamb=p+right*(Sill+.16f)+1.58f*Y;
                 wall.Box(Steel,jamb,V(.31f,3.58f,1.36f));
+                Stop(root,jamb-.09f*Z,V(.31f,3.58f,1.54f));
                 wall.Box(Rust,jamb-.706f*Z,V(.21f,3.39f,.086f));
                 wall.Box(Ochre,jamb-.756f*Z,V(.084f,3.19f,.023f));
                 for(int j=0;j<6;j++){
@@ -212,6 +214,9 @@ namespace Alder
             var hub=centre-.28f*Z;
             door.Pipe(Rust,hub,hub-.26f*Z,.141f,12);
             door.Ring(Ochre,hub-.29f*Z,Z,.41f,.039f,24);
+            // The wheel projects half a metre into the player's view. It
+            // travels with the moving leaf, clear of the open doorway.
+            Stop(leaf,hub-.09f*Z,V(.85f,.85f,.49f));
             for(int j=0;j<5;j++){
                 float a=j*PI*.4f;
                 door.Pipe(Ochre,hub-Z*.24f,hub-Z*.29f+.41f*(X*Cos(a)+Y*Sin(a)),.023f,7);
@@ -297,6 +302,7 @@ namespace Alder
                     var pillar=centre+X*sign*(half-.41f);
                     span.Pipe(Concrete,pillar-5*Y,pillar-.38f*Y,.27f,12);
                     span.Pipe(Rust,pillar-Y*.59f,pillar-Y*.33f,.37f,12);
+                    Stop(root,pillar-2.67f*Y,V(.54f,4.66f,.54f));
                 }
                 start=stop+GapWidth(zone,j);
             }

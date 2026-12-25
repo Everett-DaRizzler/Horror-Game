@@ -116,11 +116,13 @@ namespace Alder
             if(complete>=Locks)return cave.Exit-Vector3.forward*1.34f+offset;
             int zone=complete/4;
             float t=Karst.StationT(complete%4);
-            float lead=1.43f-offset.z*.76f;
+            float lead=1.25f-offset.z*.70f;
             var anchor=cave.Station(zone,complete%4);
             var path=cave.At(zone,t-lead/Karst.Length);
-            // Follow the walkway height, but line up with the panel on bends.
-            path.x=anchor.x-.94f+offset.x*.87f;
+            // Move the whole row towards the aisle on a sharp bend. Keep the
+            // five capsules separate and inside the working reach of the panel.
+            float shoulder=offset.z<0?1.55f:1.21f;
+            path.x=Min(anchor.x-.94f,path.x+shoulder)+offset.x*.87f;
             return path;
         }
         internal bool Recover(ReachPlayer actor,int slot){

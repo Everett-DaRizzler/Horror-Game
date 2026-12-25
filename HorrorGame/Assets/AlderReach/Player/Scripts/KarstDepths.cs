@@ -69,18 +69,22 @@ namespace Alder
                 if(t>71&&t<105)continue;
                 foreach(int side in new[]{-1,1}){
                     if(side<0&&Abs(t-36)<3.5f)continue;
-                    var foot=Path(z+t,side*(3.91f+.28f*Sin(j*7.7f)));
+                    float offset=side*(3.91f+.28f*Sin(j*7.7f));
+                    var foot=Path(z+t,offset);
                     for(int n=0;n<7;n++){
                         float angle=Cos(n*7.1f+j*12.74f);
-                        var basePoint=foot+V(.34f*Sin(n*7),-.14f,n*.64f-1.84f);
+                        // Follow the fault at each shard. A straight row cut
+                        // across the inside of the bend beside regulator 26.
+                        var basePoint=Path(z+t+n*.64f-1.84f,offset+.34f*Sin(n*7))-.14f*Y;
                         float length=1.36f+1.16f*Cos(n*5.3f+j*13.7f);
                         var apex=basePoint+V(side*.71f*Cos(n*13),length,.58f*Sin(j*7));
                         var pivot=Vector3.Lerp(basePoint,apex,.39f);
+                        // The high shards beside the Wick's exit stand behind the bend.
+                        if(side<0&&t>128&&t<139)pivot.x-=1.98f;
                         rock.Chip(n%3==0?Mica:Shale,pivot,V(.422f,.69f*length,.75f),angle*5+j,6,angle*.64f,true);
                         var wafer=pivot-X*side*.289f;
                         rock.Chip(n%4==0?Calcite:Mica,wafer,V(.238f,.51f*length,.61f),angle*7+j,6,angle*.57f);
                     }
-                    Stop(root,foot+.73f*Y,V(.92f,1.61f,3.19f));
                     if((j+side)%4!=0)continue;
                     var q=Quaternion.Euler(4,6*Sin(j*7.55f),side*7);
                     var centre=foot+Y*1.55f-side*X*.79f;
@@ -98,12 +102,12 @@ namespace Alder
                 yield return null;
                 float t=9+i*9.7f;
                 int sign=i%2==0?-1:1;
+                if(i==4)sign=1; // The opposite wall opens into a crawlway.
                 var p=Path(z+t,3.41f*sign);
                 m.Pipe(Concrete,p-Y*.51f,p+Y*.5f,.86f,20);
                 m.Pipe(Steel,p+.48f*Y,p+.69f*Y,.81f,24);
                 m.Pipe(Glass,p+.69f*Y,p+Y*3.29f,.75f,24,-1,false);
                 m.Pipe(Rust,p+3.27f*Y,p+Y*3.49f,.87f,24);
-                Stop(root,p+Y*1.76f,V(1.65f,3.56f,1.65f));
                 for(int n=0;n<8;n++){
                     float angle=n*PI*.25f;
                     var tangent=.781f*(X*Cos(angle)+Z*Sin(angle));
@@ -157,7 +161,6 @@ namespace Alder
                 m.Box(Steel,p+.76f*Y,V(1.18f,.087f,2.26f));
                 m.Box(Salt,p+.879f*Y,V(1.13f,.165f,2.18f));
                 m.Box(Scour,p+.974f*Y-.41f*Z,V(1.1f,.035f,1.24f));
-                Stop(root,p+.5f*Y,V(1.19f,1.02f,2.44f));
                 for(int k=-1;k<=1;k+=2){
                     for(int j=-1;j<=1;j+=2){
                         var foot=p+.534f*j*X+k*1.1f*Z;
@@ -176,8 +179,7 @@ namespace Alder
                 m.Box(Salt,screen+1.62f*Y-.091f*Z,V(1.88f,3.17f,.068f));
                 m.Box(Red,screen+1.63f*Y-.135f*Z,V(1.87f,.22f,.019f));
                 m.Box(t%3==0?Coal:Warning,screen+2.76f*Y-.19f*Z,V(.54f,.069f,.066f));
-                Stop(root,screen+Y*1.61f,V(2.11f,3.3f,.177f));
-                if(t%3!=0)Glow(root,screen+2.71f*Y-.4f*Z,new Color(.94f,.19f,.074f),429,6,t*.123f);
+                if(t%3!=0)Glow(root,screen+2.71f*Y-.4f*Z,new Color(.94f,.19f,.074f),790,7.25f,t*.123f,fixture:true);
             }
         }
 
@@ -232,7 +234,6 @@ namespace Alder
                 Flange(m,centre,.792f);
                 m.Box(Steel,foot+.47f*Y,V(1.68f,.23f,.36f));
                 m.Box(Concrete,foot+.138f*Y,V(1.46f,.64f,.33f));
-                Stop(root,centre+3.5f*Z,V(1.68f,1.66f,7));
             }
             for(int j=0;j<13;j++){
                 var centre=Path(z+149+j*2.36f)+Y*1.21f;
@@ -246,7 +247,7 @@ namespace Alder
                     var guard=centre+V(.157f*q,2.987f,-.081f);
                     m.Beam(Pitch,guard,guard+Z*.174f,.011f,.091f);
                 }
-                Glow(root,centre+2.83f*Y,new Color(.59f,.76f,.88f),1231,8,j);
+                Glow(root,centre+2.83f*Y,new Color(.59f,.76f,.88f),2900,9.5f,j,fixture:true);
             }
             var end=Path(End+12);
             // An iron-lined outfall. The bars are torn up in the middle.
@@ -255,12 +256,14 @@ namespace Alder
                 var basePoint=Path(End+3+3*section);
                 var next=Path(End+6+3*section);
                 var step=next-basePoint;
+                int liner=m.points.Count;
                 for(int j=0;j<40;j++){
                     float a=j*PI/20,b=(j+1)*PI/20;
                     var x=basePoint+Y*1.24f+3.37f*(Cos(a)*X+Sin(a)*Y);
                     var y=basePoint+Y*1.24f+3.37f*(Cos(b)*X+Sin(b)*Y);
                     m.Face(Concrete,x,x+step,y+step,y);
                 }
+                m.Block(liner,Concrete);
                 if(section!=3)m.Ring(section%4==0?Rust:Scour,basePoint+1.24f*Y,Z,3.286f,.101f,32);
                 if(section>=4)for(int sign=-1;sign<=1;sign+=2){
                     var duct=basePoint+2.22f*Y+sign*3.08f*X;
